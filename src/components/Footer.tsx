@@ -1,71 +1,36 @@
-import React from 'react';
+import Link from 'next/link';
 import { FacebookIcon } from '@/lib/icons';
 import { CONTACT_INFO } from '@/lib/constants';
+import { Wordmark } from './Header';
 
-const Footer: React.FC = () => {
-  const currentYear = new Date().getFullYear();
-
+export default function Footer() {
   return (
-    <footer className="bg-[#050505] text-neutral-100 mt-auto border-t border-white/5">
-      <div className="container mx-auto px-6 lg:px-8 py-12">
-        <div className="grid grid-cols-1 md:grid-cols-[1fr_1.25fr_1fr] gap-8 text-center md:text-left">
+    <footer className="mt-auto border-t border-white/10 bg-[#0b0d0e] pb-[calc(5rem+env(safe-area-inset-bottom))] text-sm text-neutral-300 lg:pb-0">
+      <div className="wrap">
+        <div className="grid gap-7 py-10 md:grid-cols-[1fr_1fr_auto]">
           <div>
-            <h3 className="text-lg sm:text-xl font-semibold text-[#ff6b00] mb-3 sm:mb-4 tracking-tight">
-              Japan<span className="text-white">Stroj</span>
-            </h3>
-            <p className="text-neutral-300">
-              Vaš pouzdan partner za dijelove građevinskih strojeva.
-            </p>
+            <Link href="/" className="inline-flex"><Wordmark /></Link>
+            <p className="mt-3 max-w-[32ch] leading-relaxed text-neutral-400">Rezervni dijelovi za građevinske strojeve.</p>
+          </div>
+          <div className="flex flex-col items-start gap-2 [&_a:hover]:text-brand">
+            <h2 className="mb-1 font-bold text-white">Kontakt</h2>
+            <a href={`tel:${CONTACT_INFO.phoneInternational}`}>{CONTACT_INFO.phone}</a>
+            <a href={`tel:${CONTACT_INFO.secondaryPhoneClean}`}>{CONTACT_INFO.secondaryPhone}</a>
+            <a href={`mailto:${CONTACT_INFO.email}`}>{CONTACT_INFO.email}</a>
+            <a href={CONTACT_INFO.mapsUrl} target="_blank" rel="noopener noreferrer">{CONTACT_INFO.address}</a>
           </div>
           <div>
-            <h3 className="text-lg font-semibold mb-4 text-white">Kontakt</h3>
-            <ul className="text-neutral-300 space-y-2">
-              <li>
-                <a
-                  href={CONTACT_INFO.mapsUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="hover:text-[#ff6b00] transition-colors"
-                >
-                  {CONTACT_INFO.address}
-                </a>
-              </li>
-              <li>
-                <a href={`tel:${CONTACT_INFO.phoneClean}`} className="hover:text-[#ff6b00] transition-colors">
-                  Mobitel: {CONTACT_INFO.phone}
-                </a>
-              </li>
-              <li>
-                <a href={`tel:${CONTACT_INFO.secondaryPhoneClean}`} className="hover:text-[#ff6b00] transition-colors">
-                  Telefon: {CONTACT_INFO.secondaryPhone}
-                </a>
-              </li>
-              <li>
-                <a href={`mailto:${CONTACT_INFO.email}`} className="hover:text-[#ff6b00] transition-colors">
-                  {CONTACT_INFO.displayEmail}
-                </a>
-              </li>
-            </ul>
-          </div>
-          <div className="sm:col-span-2 md:col-span-1">
-            <h3 className="text-base sm:text-lg font-semibold mb-3 sm:mb-4 text-white">Pratite nas</h3>
-            <div className="flex flex-col sm:flex-row gap-2 sm:gap-4 justify-center md:justify-start">
-              <a href={CONTACT_INFO.facebookUrl} target="_blank" rel="noopener noreferrer" className="inline-flex items-center justify-center gap-2 px-3 sm:px-4 py-2 rounded-full bg-white/5 hover:bg-[#ff6b00] hover:text-black transition-all duration-300 hover:scale-105 border border-white/10 hover:border-[#ff6b00] text-sm sm:text-base">
-                <FacebookIcon className="h-4 w-4 sm:h-5 sm:w-5" />
-                <span className="font-semibold">Facebook</span>
+            <h2 className="mb-3 font-bold text-white">Pratite nas</h2>
+            <div className="flex gap-2">
+              <a href={CONTACT_INFO.facebookUrl} target="_blank" rel="noopener noreferrer" className="action action-outline px-4">
+                <FacebookIcon aria-hidden className="size-4" /> Facebook
               </a>
-              <a href={CONTACT_INFO.olxUrl} target="_blank" rel="noopener noreferrer" className="inline-flex items-center justify-center gap-2 px-3 sm:px-4 py-2 rounded-full bg-white/5 hover:bg-[#ff6b00] hover:text-black transition-all duration-300 hover:scale-105 border border-white/10 hover:border-[#ff6b00] text-sm sm:text-base">
-                <span className="font-semibold">OLX</span>
-              </a>
+              <a href={CONTACT_INFO.olxUrl} target="_blank" rel="noopener noreferrer" className="action action-outline px-4">OLX</a>
             </div>
           </div>
         </div>
-        <div className="mt-8 sm:mt-10 md:mt-12 border-t border-white/10 pt-6 sm:pt-8 text-center text-neutral-500">
-          <p className="text-sm sm:text-base">&copy; {currentYear} JapanStroj. Sva prava pridržana.</p>
-        </div>
+        <p className="border-t border-white/10 py-5 text-xs text-neutral-400">© {new Date().getFullYear()} JapanStroj. Sva prava pridržana.</p>
       </div>
     </footer>
   );
-};
-
-export default Footer;
+}

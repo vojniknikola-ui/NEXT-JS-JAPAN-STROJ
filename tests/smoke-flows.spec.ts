@@ -117,8 +117,7 @@ test.describe('Smoke Flows', () => {
 
     await expect(page.getByTestId('app-toast').last()).toContainText('Dio je uspješno dodan.');
     expect(postedPayload).not.toBeNull();
-    expect(postedPayload?.sku).toBe('SMOKE-001');
-    expect(postedPayload?.currency).toBe('BAM');
+    expect(postedPayload).toMatchObject({ sku: 'SMOKE-001', currency: 'BAM' });
   });
 
   test('cart smoke flow', async ({ page }) => {

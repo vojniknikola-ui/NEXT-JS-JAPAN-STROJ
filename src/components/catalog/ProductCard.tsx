@@ -1,9 +1,10 @@
-import React, { useMemo, memo, useState } from 'react';
+import { memo } from 'react';
 import Link from 'next/link';
-import Image from 'next/image';
-import { CartIcon, CheckIcon } from '@/lib/icons';
+import { ArrowRightIcon, CartIcon, CheckIcon } from '@/lib/icons';
+import Button from '@/components/ui/Button';
+import PartImage from './PartImage';
 
-interface PartData {
+export interface PartData {
   id: number;
   sku: string;
   title: string;
@@ -33,152 +34,87 @@ interface PartData {
   spec7?: string | null;
 }
 
-const AvailabilityBadge: React.FC<{ availability: string }> = memo(({ availability }) => {
-  const baseClasses = 'px-1.5 sm:px-2 py-0.5 sm:py-1 text-[10px] sm:text-xs font-semibold rounded-full uppercase tracking-wide';
-  switch (availability) {
-    case 'available':
-      return <div className={`${baseClasses} bg-emerald-500/90 text-white`}>Dostupno</div>;
-    case '15_days':
-      return <div className={`${baseClasses} bg-[#ff6b00] text-white`}>15 dana</div>;
-    case 'on_request':
-      return <div className={`${baseClasses} bg-red-500/90 text-white`}>Po dogovoru</div>;
-    default:
-      return null;
-  }
-});
+const deliveryLabels = {
+  available: { label: 'Dostupno', color: 'bg-emerald-400' },
+  '15_days': { label: '15 dana', color: 'bg-amber-400' },
+  on_request: { label: 'Po dogovoru', color: 'bg-neutral-300' },
+};
 
-AvailabilityBadge.displayName = 'AvailabilityBadge';
+export function AvailabilityBadge({ delivery }: { delivery: string | null }) {
+  const status = deliveryLabels[delivery as keyof typeof deliveryLabels] ?? deliveryLabels.on_request;
+  return (
+    <span className="inline-flex items-center gap-1.5 text-[11px] font-medium text-neutral-200 sm:text-xs">
+      <span className={`size-2 rounded-full ${status.color}`} />
+      {status.label}
+    </span>
+  );
+}
 
-const ProductCard = memo<{ part: PartData; onAddToCart: (part: PartData) => void; isAdded: boolean }>(({ part, onAddToCart, isAdded }) => {
-  const displayImageUrl = part.thumbUrl || part.imageUrl;
-  const [failedImageUrl, setFailedImageUrl] = useState<string | null>(null);
+interface ProductCardProps {
+  part: PartData;
+  cardIndex: number;
+  onAddToCart?: (part: PartData) => void;
+  isAdded?: boolean;
+}
 
-  const priceAfterDiscount = useMemo(() => {
-    if (part.priceWithVAT && part.discount) {
-      return parseFloat(part.priceWithVAT) * (1 - parseFloat(part.discount) / 100);
-    }
-    return parseFloat(part.priceWithVAT || part.price);
-  }, [part.discount, part.price, part.priceWithVAT]);
-
-  const productHref = useMemo(() => `/product/${part.id}`, [part.id]);
+const ProductCard = memo(function ProductCard({ part, onAddToCart, isAdded, cardIndex }: ProductCardProps) {
+  const originalPrice = Number(part.priceWithVAT || part.price);
+  const discount = part.priceWithVAT ? Number(part.discount || 0) : 0;
+  const price = originalPrice * (1 - discount / 100);
+  const href = `/product/${part.id}`;
+  const currency = part.currency || 'BAM';
+  const identifier = part.catalogNumber || part.sku;
 
   return (
-    <article className="group bg-[#101010] border border-white/5 rounded-xl sm:rounded-2xl overflow-hidden active:border-[#ff6b00]/30 transition-all duration-300 sm:hover:shadow-[0_10px_40px_-15px_rgba(255,107,0,0.3)] sm:hover:-translate-y-1">
-      <Link
-        href={productHref}
-        className="relative block aspect-square bg-[#1a1a1a] overflow-hidden touch-manipulation"
-      >
-        {displayImageUrl && failedImageUrl !== displayImageUrl ? (
-          <Image
-            src={displayImageUrl}
-            alt={part.title}
-            fill
-            className="object-cover sm:group-hover:scale-105 transition-transform duration-300"
-            sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
-            placeholder={part.blurData ? "blur" : "empty"}
-            blurDataURL={part.blurData || undefined}
-            onError={() => setFailedImageUrl(displayImageUrl)}
+    <article data-testid={onAddToCart ? 'product-card' : undefined}
+      className="group flex min-w-0 flex-col overflow-hidden rounded-xl border border-white/10 bg-panel transition-colors hover:border-brand/70 focus-within:border-brand">
+      <Link href={href} data-testid={onAddToCart ? 'product-card-open' : 'home-featured-card'}
+        aria-label={`Pogledajte detalje za ${part.title}`}
+        className="block focus-visible:outline-offset-[-3px]">
+        <div className="relative aspect-[4/3] overflow-hidden bg-white">
+          <PartImage
+            src={part.thumbUrl} fallback={part.imageUrl} alt={part.title}
+            blurData={part.blurData} priority={!!onAddToCart && cardIndex < 6}
+            sizes="(max-width: 640px) 50vw, (max-width: 1024px) 45vw, 320px"
+            className="transition-transform duration-300 group-hover:scale-[1.04]"
           />
-        ) : (
-          <div className="w-full h-full flex items-center justify-center text-neutral-600">
-            <div className="text-center">
-              <div className="w-12 h-12 sm:w-16 sm:h-16 mx-auto mb-2 bg-[#ff6b00]/10 rounded-full flex items-center justify-center">
-                <svg className="w-6 h-6 sm:w-8 sm:h-8" fill="currentColor" viewBox="0 0 20 20">
-                  <path fillRule="evenodd" d="M4 3a2 2 0 00-2 2v10a2 2 0 002 2h12a2 2 0 002-2V5a2 2 0 00-2-2H4zm12 12H4l4-8 3 6 2-4 3 6z" clipRule="evenodd" />
-                </svg>
-              </div>
-              <p className="text-[10px] sm:text-xs">Nema slike</p>
-            </div>
-          </div>
-        )}
-        <div className="absolute top-2 sm:top-3 right-2 sm:right-3">
-          <AvailabilityBadge availability={part.delivery || 'available'} />
+          {discount > 0 && <span className="absolute left-2 top-2 rounded-md bg-brand px-2 py-1 text-xs font-bold text-black">−{discount}%</span>}
         </div>
-        {/* In Cart badge */}
-        {isAdded && (
-          <div className="absolute inset-0 bg-emerald-900/60 backdrop-blur-[2px] flex items-center justify-center transition-all duration-300">
-            <div className="flex flex-col items-center gap-1">
-              <div className="w-10 h-10 rounded-full bg-emerald-500 flex items-center justify-center shadow-lg shadow-emerald-500/50">
-                <CheckIcon className="w-5 h-5 text-white" />
-              </div>
-              <span className="text-[10px] font-bold text-emerald-300 uppercase tracking-wider">U košarici</span>
-            </div>
+        <div className="space-y-1.5 p-3 pb-0 sm:p-5 sm:pb-0">
+          <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
+            {part.brand && <span className="truncate text-[11px] font-bold uppercase tracking-wide text-brand sm:text-xs">{part.brand}</span>}
+            <AvailabilityBadge delivery={part.delivery} />
           </div>
-        )}
-        {part.discount && parseFloat(part.discount) > 0 && (
-          <div className="absolute top-2 sm:top-3 left-2 sm:left-3 bg-green-500 text-white px-1.5 sm:px-2 py-0.5 sm:py-1 rounded-full text-[10px] sm:text-xs font-bold">
-            -{part.discount}%
-          </div>
-        )}
+          <h3 className="line-clamp-2 text-sm font-bold leading-snug text-white transition-colors [overflow-wrap:anywhere] group-hover:text-orange-300 sm:text-lg">{part.title}</h3>
+          {part.model && <p className="truncate text-xs text-neutral-300 sm:text-sm">{part.model}</p>}
+          {identifier && <p className="truncate text-xs text-neutral-400" title={identifier}>{part.catalogNumber ? 'Kat. br.' : 'Šifra'} {identifier}</p>}
+        </div>
       </Link>
-
-      <div className="p-4 sm:p-5 md:p-6">
-        <div className="mb-2 sm:mb-3">
-          <Link
-            href={productHref}
-            className="block text-sm sm:text-base font-semibold text-white mb-1 line-clamp-2 sm:group-hover:text-[#ff6b00] transition-colors"
-          >
-            {part.title}
+      <div className="mt-auto p-3 sm:p-5">
+        <div className="mb-3 border-t border-white/10 pt-3 tabular-nums">
+          <p className="text-base font-bold leading-snug tracking-tight text-white sm:text-xl">
+            {price.toFixed(2)} {currency}
+          </p>
+          <p className="mt-1 min-h-4 text-[11px] text-neutral-400 sm:text-xs">
+            {discount > 0
+              ? <>Prije <del>{originalPrice.toFixed(2)} {currency}</del></>
+              : part.priceWithoutVAT && <>Bez PDV-a {Number(part.priceWithoutVAT).toFixed(2)} {currency}</>}
+          </p>
+        </div>
+        {onAddToCart ? (
+          <Button data-testid={`add-to-cart-${part.id}`} variant={isAdded ? 'success' : 'primary'}
+            className="w-full px-1.5 max-sm:text-[13px]" disabled={isAdded} onClick={() => onAddToCart(part)}>
+            {isAdded ? <><CheckIcon className="size-[18px]" />Dodano</> :
+              <><CartIcon className="size-[18px]" /><span>Dodaj<span className="max-sm:sr-only"> u košaricu</span></span></>}
+          </Button>
+        ) : (
+          <Link href={href} className="action action-outline w-full px-2" aria-label={`Detalji za ${part.title}`}>
+            Detalji <ArrowRightIcon className="size-4 text-brand" />
           </Link>
-          {(part.brand || part.model) && (
-            <p className="text-xs sm:text-sm text-neutral-400 truncate">
-              {part.brand}{part.brand && part.model && ' • '}{part.model}
-            </p>
-          )}
-          {part.catalogNumber && (
-            <p className="text-[10px] sm:text-xs text-neutral-400 mt-1 truncate">
-              Kat. broj: {part.catalogNumber}
-            </p>
-          )}
-        </div>
-
-        <div className="space-y-1 sm:space-y-2 mb-3 sm:mb-4">
-          {part.priceWithoutVAT && (
-            <p className="text-xs sm:text-sm text-neutral-400">
-              Bez PDV-a: {parseFloat(part.priceWithoutVAT).toFixed(2)} {part.currency}
-            </p>
-          )}
-          <div className="flex items-center gap-1.5 sm:gap-2 flex-wrap">
-            <span className="text-base sm:text-lg font-bold text-[#ff6b00]">
-              {priceAfterDiscount.toFixed(2)} {part.currency}
-            </span>
-            {part.discount && parseFloat(part.discount) > 0 && (
-              <span className="text-xs sm:text-sm text-neutral-400 line-through">
-                {parseFloat(part.priceWithVAT || part.price).toFixed(2)} {part.currency}
-              </span>
-            )}
-          </div>
-        </div>
-
-        <button
-          onClick={() => onAddToCart(part)}
-          disabled={isAdded}
-          className={`w-full px-3 sm:px-4 py-2.5 sm:py-3 rounded-full font-semibold text-xs sm:text-sm uppercase tracking-wide transition-all duration-300 flex items-center justify-center gap-1.5 sm:gap-2 touch-manipulation ${
-            isAdded
-              ? 'bg-emerald-500 text-white shadow-emerald-500/70'
-              : 'bg-gradient-to-br from-[#ff6b00] to-[#ff8c33] text-white active:scale-95 sm:hover:scale-105 shadow-[0_8px_25px_rgba(255,107,0,0.6)] sm:hover:shadow-[0_12px_35px_rgba(255,107,0,0.8)]'
-          }`}
-        >
-          {isAdded ? (
-            <>
-              <CheckIcon className="w-3 h-3 sm:w-4 sm:h-4" />
-              <span className="text-[11px] sm:text-xs">Dodano!</span>
-            </>
-          ) : (
-            <>
-              <CartIcon className="w-3 h-3 sm:w-4 sm:h-4" />
-              <span className="text-[11px] sm:text-xs">Dodaj u košaricu</span>
-            </>
-          )}
-        </button>
+        )}
       </div>
     </article>
   );
-}, (prev, next) => {
-  const samePricing = prev.part.price === next.part.price && prev.part.priceWithVAT === next.part.priceWithVAT && prev.part.discount === next.part.discount;
-  return prev.isAdded === next.isAdded && prev.part.id === next.part.id && samePricing;
 });
-
-ProductCard.displayName = 'ProductCard';
 
 export default ProductCard;

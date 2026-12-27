@@ -1,12 +1,14 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
-import Image from 'next/image';
+import Link from 'next/link';
+import PartImage from '@/components/catalog/PartImage';
+import Button from '@/components/ui/Button';
 import { useParams, useRouter } from 'next/navigation';
 import Header from '@/components/Header';
 import Footer from '@/components/Footer';
 import { Page, SparePart, Availability } from '@/types';
-import { ShareIcon, FacebookIcon, CopyIcon, CheckIcon, CartIcon, WhatsAppIcon } from '@/lib/icons';
+import { ArrowLeftIcon, ShareIcon, FacebookIcon, CopyIcon, CheckIcon, CartIcon, WhatsAppIcon } from '@/lib/icons';
 import { useCart } from '@/lib/hooks/useCart';
 import { useSpareParts } from '@/lib/hooks/useSpareParts';
 import { useToast } from '@/components/ui/ToastProvider';
@@ -14,14 +16,14 @@ import ImageLightbox from '@/components/ui/ImageLightbox';
 import ProductDetailLoadingScreen from '@/components/product/ProductDetailLoadingScreen';
 
 const AvailabilityBadge: React.FC<{ availability: Availability }> = ({ availability }) => {
-  const baseClasses = 'px-2 sm:px-3 py-1 text-[10px] sm:text-xs font-semibold rounded-full uppercase tracking-wide text-white';
+  const baseClasses = 'px-2 sm:px-3 py-1 text-[10px] sm:text-xs font-semibold rounded-md tracking-wide';
   switch (availability) {
     case Availability.Available:
-      return <div className={`${baseClasses} bg-emerald-500/90`}>Dostupno odmah</div>;
+      return <div className={`${baseClasses} bg-emerald-950 text-emerald-300`}>Dostupno odmah</div>;
     case Availability.FifteenDays:
       return <div className={`${baseClasses} bg-[#ff6b00] text-black`}>Rok isporuke 15 dana</div>;
     case Availability.OnRequest:
-      return <div className={`${baseClasses} bg-red-500/90`}>Dostupnost po dogovoru</div>;
+      return <div className={`${baseClasses} bg-zinc-700`}>Dostupnost po dogovoru</div>;
     default:
       return null;
   }
@@ -34,7 +36,7 @@ type RecentlyViewedProduct = Pick<
   currency: string;
 };
 
-const FALLBACK_PRODUCT_IMAGE = 'https://via.placeholder.com/1200x900?text=JapanStroj';
+
 
 export default function ProductDetailPage() {
   const params = useParams();
@@ -56,18 +58,18 @@ export default function ProductDetailPage() {
   const [lightboxOpen, setLightboxOpen] = useState(false);
   const [lightboxIndex, setLightboxIndex] = useState(0);
 
-  const mainImageUrl = selectedImage || product?.thumbUrl || product?.imageUrl || FALLBACK_PRODUCT_IMAGE;
+  const mainImageUrl = selectedImage || product?.imageUrl || product?.thumbUrl;
   const mainBlur = selectedBlur || product?.blurData || undefined;
 
   const allLightboxImages = product
     ? [
         {
-          url: product.imageUrl || product.thumbUrl || FALLBACK_PRODUCT_IMAGE,
+          url: product.imageUrl || product.thumbUrl || '',
           thumbUrl: product.thumbUrl,
           blurData: product.blurData,
         },
         ...(product.images || []).map((img) => ({ url: img.url, thumbUrl: img.thumbUrl, blurData: img.blurData })),
-      ]
+      ].filter(image => image.url)
     : [];
 
   useEffect(() => {
@@ -234,7 +236,7 @@ export default function ProductDetailPage() {
 
   if (!product) {
     return (
-      <div className="bg-[#0b0b0b] text-neutral-100 min-h-screen flex flex-col">
+      <div className="bg-shell text-neutral-100 min-h-screen flex flex-col">
         <Header activePage={activePage} setActivePage={setActivePage} cartItemCount={cartItemCount} />
         <main className="flex-grow flex items-center justify-center">
           <div className="text-center">
@@ -244,7 +246,7 @@ export default function ProductDetailPage() {
                 setActivePage('catalog');
                 router.push('/catalog');
               }}
-              className="bg-[#ff6b00] hover:bg-[#ff7f1a] text-black px-6 py-3 rounded-full font-semibold transition-all duration-300 hover:scale-105"
+              className="action action-primary"
             >
               Povratak na katalog
             </button>
@@ -256,10 +258,10 @@ export default function ProductDetailPage() {
   }
 
   return (
-    <div className="bg-[#0b0b0b] text-neutral-100 min-h-screen flex flex-col">
+    <div className="bg-shell text-neutral-100 min-h-screen flex flex-col">
       <Header activePage={activePage} setActivePage={setActivePage} cartItemCount={cartItemCount} />
-      <main className="flex-grow safe-main-padding lg:pb-0">
-        <div className="container mx-auto px-3 sm:px-4 py-6 sm:py-8 md:py-10 lg:py-12">
+      <main className="flex-grow">
+        <div className="wrap pb-12 pt-5 sm:pt-8">
           <div className="max-w-6xl mx-auto">
             <button
               type="button"
@@ -268,28 +270,21 @@ export default function ProductDetailPage() {
                 setActivePage('catalog');
                 router.push('/catalog');
               }}
-              className="mb-5 inline-flex items-center gap-2 rounded-full border border-white/15 px-4 py-2 text-sm text-neutral-200 transition-colors hover:border-[#ff6b00]/40 hover:text-[#ff6b00]"
+              className="action action-outline mb-5 px-3"
             >
-              Nazad na katalog
+              <ArrowLeftIcon className="size-4 text-brand" /> Nazad na katalog
             </button>
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 sm:gap-8 md:gap-10 lg:gap-12">
               {/* Product Image & Gallery */}
-              <div className="space-y-4">
-                <div className="relative h-64 sm:h-80 md:h-96">
-                  <Image
-                    src={mainImageUrl}
-                    alt={product.name}
-                    fill
-                    sizes="(max-width: 1024px) 100vw, 50vw"
-                    placeholder={mainBlur ? "blur" : "empty"}
-                    blurDataURL={mainBlur}
-                    className="w-full h-full object-cover rounded-xl sm:rounded-2xl shadow-2xl transition-all duration-300"
-                  />
-                  <div className="absolute top-3 sm:top-4 right-3 sm:right-4">
+              <div className="min-w-0 space-y-4">
+                <div className="relative aspect-[4/3] overflow-hidden rounded-xl bg-white">
+                  <PartImage src={mainImageUrl} alt={product.name} sizes="(max-width: 1024px) 100vw, 552px"
+                    fallback={selectedImage ? undefined : product.thumbUrl} blurData={mainBlur} priority />
+                  <div className="absolute right-3 top-3 z-10">
                     <button
                       onClick={handleShareToggle}
-                      className="p-2 sm:p-2.5 md:p-3 rounded-full bg-black/80 backdrop-blur-sm text-white active:bg-[#ff6b00] active:text-black transition-all duration-300 shadow-lg active:scale-95 sm:hover:scale-110 touch-manipulation"
-                      aria-label="Podijeli proizvod"
+                      className="action action-icon bg-shell/90 text-white hover:bg-brand hover:text-black"
+                      aria-label="Podijeli proizvod" aria-expanded={shareMenuOpen}
                     >
                       <ShareIcon className="w-5 h-5 sm:w-6 sm:h-6" />
                     </button>
@@ -322,123 +317,104 @@ export default function ProductDetailPage() {
                       </div>
                     )}
                   </div>
-                  {/* Zoom Hint */}
+                  {mainImageUrl && (<>
                   <div className="absolute bottom-3 left-3 pointer-events-none">
                     <div className="bg-black/60 backdrop-blur-md px-2 py-1 rounded-lg border border-white/10 flex items-center gap-1.5">
                       <svg className="w-3.5 h-3.5 text-neutral-300" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0zM10 7v3m0 0v3m0-3h3m-3 0H7" />
                       </svg>
-                      <span className="text-[10px] font-bold text-neutral-300 uppercase tracking-wider">Klikni za zoom</span>
+                      <span className="text-[10px] font-bold text-neutral-300 uppercase tracking-wider">Povećaj sliku</span>
                     </div>
                   </div>
                   {/* Click Overlay */}
-                  <button 
+                  <button
                     onClick={() => {
                       const idx = allLightboxImages.findIndex(img => img.url === mainImageUrl);
                       setLightboxIndex(idx >= 0 ? idx : 0);
                       setLightboxOpen(true);
                     }}
-                    className="absolute inset-0 w-full h-full cursor-zoom-in"
+                    className="absolute inset-0 w-full h-full cursor-zoom-in focus-visible:outline-offset-[-4px]"
                     aria-label="Povećaj sliku"
                   />
+                  </>)}
                 </div>
 
                 {/* Gallery Thumbnails */}
                 {product.images && product.images.length > 0 && (
                   <div className="flex gap-3 overflow-x-auto pb-2 scrollbar-hide">
-                    <button 
+                    <button
                       onClick={() => { setSelectedImage(null); setSelectedBlur(null); }}
-                      className={`relative w-20 h-20 rounded-lg overflow-hidden flex-shrink-0 border-2 transition-all ${!selectedImage ? 'border-[#ff6b00]' : 'border-transparent'}`}
+                      className={`relative w-20 h-20 rounded-lg bg-white overflow-hidden flex-shrink-0 border-2 transition-all ${!selectedImage ? 'border-[#ff6b00]' : 'border-transparent'}`}
                     >
-                      <Image src={product.thumbUrl || product.imageUrl || FALLBACK_PRODUCT_IMAGE} alt="Main" fill className="object-cover" />
+                      <PartImage src={product.thumbUrl} fallback={product.imageUrl} alt="Glavna slika" sizes="80px" />
                     </button>
                     {product.images.map((img, idx) => (
-                      <button 
+                      <button
                         key={idx}
                         onClick={() => { setSelectedImage(img.url); setSelectedBlur(img.blurData || null); }}
-                        className={`relative w-20 h-20 rounded-lg overflow-hidden flex-shrink-0 border-2 transition-all ${selectedImage === img.url ? 'border-[#ff6b00]' : 'border-transparent'}`}
+                        className={`relative w-20 h-20 rounded-lg bg-white overflow-hidden flex-shrink-0 border-2 transition-all ${selectedImage === img.url ? 'border-[#ff6b00]' : 'border-transparent'}`}
                       >
-                        <Image src={img.thumbUrl || img.url} alt={`Gallery ${idx}`} fill className="object-cover" />
+                        <PartImage src={img.thumbUrl} fallback={img.url} alt={`Slika ${idx + 2}`} sizes="80px" />
                       </button>
                     ))}
                   </div>
                 )}
               </div>
 
-              {/* Product Details */}
-              <div className="space-y-4 sm:space-y-5 md:space-y-6">
+              <div className="min-w-0 space-y-5 [overflow-wrap:anywhere] lg:pt-2">
                 <div>
-                  <h1 className="text-xl sm:text-2xl md:text-3xl font-bold text-white mb-2">{product.name}</h1>
-                  <p className="text-neutral-400 text-sm sm:text-base md:text-lg">{product.brand} - {product.model}</p>
+                  {(product.brand || product.model) && (
+                    <p className="eyebrow mb-3">{[product.brand, product.model].filter(Boolean).join(' · ')}</p>
+                  )}
+                  <h1 className="mb-4 text-2xl font-bold leading-tight tracking-tight text-white sm:text-4xl">{product.name}</h1>
+                  <AvailabilityBadge availability={product.delivery} />
                 </div>
 
-                <div className="flex items-center gap-3 sm:gap-4">
-                  <AvailabilityBadge availability={product.delivery} />
-                  {isAdded && (
-                    <div className="flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-500/10 border border-emerald-500/30 text-emerald-400 text-[10px] sm:text-xs font-bold uppercase tracking-wider">
-                      <CheckIcon className="w-3.5 h-3.5" />
-                      U košarici
+                <dl className="divide-y divide-white/10 text-sm">
+                  {product.catalogNumber && (
+                    <div className="flex flex-wrap justify-between gap-2 py-3">
+                      <dt className="text-neutral-400">Kataloški broj</dt>
+                      <dd className="select-all font-semibold">{product.catalogNumber}</dd>
                     </div>
                   )}
-                </div>
-
-                <div className="space-y-1.5 sm:space-y-2">
-                  <p className="text-xs sm:text-sm text-neutral-400">
-                    <strong>Kataloški broj:</strong> {product.catalogNumber}
-                  </p>
-                  <p className="text-xs sm:text-sm text-neutral-400">
-                    <strong>Primjena:</strong> {product.application}
-                  </p>
-                </div>
-
-                <div className="space-y-1.5 sm:space-y-2">
-                  <p className="text-xs sm:text-sm text-neutral-300">
-                    <strong>Cijena bez PDV-a:</strong> {product.priceWithoutVAT.toFixed(2)} BAM
-                  </p>
-                  <p className="text-xs sm:text-sm text-neutral-300">
-                    <strong>Cijena sa PDV-om:</strong> {product.priceWithVAT.toFixed(2)} BAM
-                  </p>
-                  {product.discount > 0 && (
-                    <p className="text-[#ff6b00] font-semibold text-sm sm:text-base">
-                      Popust {product.discount.toFixed(2)}% • {priceAfterDiscount.toFixed(2)} BAM
-                    </p>
+                  {product.application && (
+                    <div className="flex flex-wrap justify-between gap-2 py-3">
+                      <dt className="text-neutral-400">Primjena</dt>
+                      <dd className="font-semibold">{product.application}</dd>
+                    </div>
                   )}
-                </div>
+                </dl>
 
-                <div className="pt-4">
-                  <button
-                    data-testid="product-add-to-cart"
-                    onClick={handleAddToCart}
-                    disabled={isAdded}
-                    className={`w-full px-8 py-4 rounded-full font-black text-lg uppercase tracking-wide transition-all duration-300 flex items-center justify-center gap-3 ${
-                      isAdded
-                        ? 'bg-emerald-500 text-white shadow-emerald-500/70'
-                        : 'bg-gradient-to-br from-[#ff6b00] to-[#ff8c33] text-black hover:from-[#ff7f1a] hover:to-[#ffa04d] hover:scale-105 shadow-[0_10px_40px_rgba(255,107,0,0.7)] hover:shadow-[0_15px_50px_rgba(255,107,0,0.9)]'
-                    }`}
-                  >
-                    {isAdded ? (
+                <div className="rounded-xl border border-white/10 bg-panel p-4 sm:p-6">
+                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1 tabular-nums">
+                    <strong className="text-3xl font-bold tracking-tight text-white">{priceAfterDiscount.toFixed(2)} BAM</strong>
+                    {product.discount > 0 && (
                       <>
-                        <CheckIcon className="w-6 h-6" />
-                        Dodano u košaricu!
-                      </>
-                    ) : (
-                      <>
-                        <CartIcon className="w-6 h-6" />
-                        Dodaj u košaricu - {priceAfterDiscount.toFixed(2)} BAM
+                        <del className="text-sm text-neutral-400">{product.priceWithVAT.toFixed(2)} BAM</del>
+                        <span className="rounded bg-orange-400/10 px-2 py-1 text-sm font-bold text-orange-300">−{product.discount}%</span>
                       </>
                     )}
-                  </button>
+                  </div>
+                  <p className="mt-2 text-xs text-neutral-300 sm:text-sm">PDV uključen</p>
+                  <p className="mt-1 text-xs text-neutral-400 sm:text-sm">
+                    {product.discount > 0 ? 'Prije popusta bez PDV-a' : 'Bez PDV-a'} {product.priceWithoutVAT.toFixed(2)} BAM
+                  </p>
+                  <Button data-testid="product-add-to-cart" onClick={handleAddToCart} disabled={isAdded}
+                    variant={isAdded ? 'success' : 'primary'} size="lg" className="mt-5 w-full px-2">
+                    {isAdded ? <><CheckIcon className="size-5" /> Dodano u košaricu</> :
+                      <><CartIcon className="size-5" /> Dodaj u košaricu</>}
+                  </Button>
                 </div>
               </div>
             </div>
 
-            {/* Technical Specifications */}
-            <div className="mt-16">
-              <h2 className="text-2xl font-bold text-white mb-8">Tehnička specifikacija</h2>
+            {Object.values(product.technicalSpecs).some(Boolean) && (
+            <div className="mt-12">
+              <h2 className="section-title mb-6">Tehnička specifikacija</h2>
               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
                 {Object.entries(product.technicalSpecs).map(([key, value], index) => (
                   value && (
-                    <div key={key} className="bg-[#101010] border border-white/5 rounded-xl p-6">
+                    <div key={key} className="bg-panel border border-white/10 rounded-xl p-5 [overflow-wrap:anywhere]">
                       <h3 className="text-sm font-semibold text-neutral-400 uppercase tracking-wide mb-2">
                         Specifikacija {index + 1}
                       </h3>
@@ -448,30 +424,23 @@ export default function ProductDetailPage() {
                 ))}
               </div>
             </div>
+            )}
 
             {/* Recommended Products */}
             {recommendations.length > 0 && (
               <div className="mt-12 sm:mt-16">
-                <h2 className="text-xl sm:text-2xl font-bold text-white mb-6 sm:mb-8">Preporučeni proizvodi</h2>
+                <h2 className="section-title mb-6">Preporučeni proizvodi</h2>
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-6">
                   {recommendations.map((recommendedProduct) => (
-                    <div
+                    <Link
                       key={recommendedProduct.id}
-                      className="bg-[#101010] border border-white/5 rounded-xl p-4 cursor-pointer transition-all duration-300 hover:-translate-y-1 hover:shadow-[0_10px_30px_-15px_rgba(255,107,0,0.5)] group"
-                      onClick={() => router.push(`/product/${recommendedProduct.id}`)}
+                      href={`/product/${recommendedProduct.id}`}
+                      className="group min-w-0 rounded-xl border border-white/10 bg-panel p-4 transition-colors hover:border-brand"
                     >
-                      <div className="relative h-32 overflow-hidden rounded-lg mb-3">
-                      <Image
-                          src={recommendedProduct.thumbUrl || recommendedProduct.imageUrl || FALLBACK_PRODUCT_IMAGE}
-                          alt={recommendedProduct.name}
-                          fill
-                          unoptimized
+                      <div className="relative mb-3 h-44 overflow-hidden rounded-lg bg-white">
+                        <PartImage src={recommendedProduct.thumbUrl} fallback={recommendedProduct.imageUrl} alt={recommendedProduct.name}
                           sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
-                          placeholder={recommendedProduct.blurData ? 'blur' : 'empty'}
-                          blurDataURL={recommendedProduct.blurData || undefined}
-                          className="w-full h-full object-cover transform group-hover:scale-105 transition-transform duration-300"
-                        />
-                        <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-300" />
+                          blurData={recommendedProduct.blurData} className="transition-transform group-hover:scale-[1.04]" />
                       </div>
 
                       <div className="space-y-2">
@@ -479,7 +448,7 @@ export default function ProductDetailPage() {
                           {recommendedProduct.name}
                         </h3>
                         <p className="text-xs text-neutral-400">
-                          {recommendedProduct.brand} • {recommendedProduct.model}
+                          {[recommendedProduct.brand, recommendedProduct.model].filter(Boolean).join(' · ')}
                         </p>
 
                         {/* Recommendation Reasons */}
@@ -504,7 +473,7 @@ export default function ProductDetailPage() {
                           )}
                         </div>
                       </div>
-                    </div>
+                    </Link>
                   ))}
                 </div>
               </div>

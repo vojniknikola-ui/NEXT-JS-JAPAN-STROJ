@@ -1,4 +1,4 @@
-import React from 'react';
+import { useRef } from 'react';
 import { SearchIcon, XIcon } from '@/lib/icons';
 
 interface SearchBarProps {
@@ -6,31 +6,31 @@ interface SearchBarProps {
   setSearchQuery: (query: string) => void;
 }
 
-const SearchBar: React.FC<SearchBarProps> = ({ searchQuery, setSearchQuery }) => {
+export default function SearchBar({ searchQuery, setSearchQuery }: SearchBarProps) {
+  const input = useRef<HTMLInputElement>(null);
+
   return (
-    <div className="relative group">
-      <SearchIcon className="absolute left-3 sm:left-4 top-1/2 transform -translate-y-1/2 w-4 h-4 sm:w-5 sm:h-5 text-neutral-400 group-focus-within:text-primary-400 transition-colors" />
+    <div role="search" className="flex min-h-[50px] flex-1 items-center gap-3 rounded-lg border border-white/20 bg-panel pl-4 pr-1 focus-within:border-brand focus-within:ring-2 focus-within:ring-brand/25">
+      <SearchIcon aria-hidden className="size-5 shrink-0 text-brand" />
       <input
-        type="text"
-        placeholder="Pretraži proizvode..."
+        ref={input}
+        data-testid="catalog-search"
+        type="search"
+        enterKeyHint="search"
+        placeholder="Naziv, kataloški broj, brend ili model"
         value={searchQuery}
         onChange={(e) => setSearchQuery(e.target.value)}
-        className="w-full pl-10 sm:pl-12 pr-3 sm:pr-4 py-2.5 sm:py-3 bg-secondary-800/50 border border-white/10 rounded-lg sm:rounded-xl text-sm sm:text-base text-white placeholder-neutral-500 focus:border-primary-500/50 focus:ring-2 focus:ring-primary-500/20 outline-none transition-all backdrop-blur-sm focus:bg-secondary-800/70"
-        aria-label="Search products"
+        className="min-w-0 flex-1 bg-transparent py-3 text-base text-white outline-none placeholder:text-sm placeholder:text-neutral-400 [&::-webkit-search-cancel-button]:hidden"
+        autoComplete="off"
+        spellCheck={false}
+        aria-label="Pretraga kataloga"
       />
       {searchQuery && (
-        <button
-          onClick={() => setSearchQuery('')}
-          className="absolute right-3 top-1/2 transform -translate-y-1/2 text-neutral-400 hover:text-white transition-colors"
-          aria-label="Clear search"
-        >
-          <XIcon className="w-4 h-4" />
+        <button type="button" onClick={() => { setSearchQuery(''); input.current?.focus(); }}
+          className="action action-icon text-neutral-300 hover:bg-white/10" aria-label="Obriši pretragu">
+          <XIcon className="size-5" />
         </button>
       )}
     </div>
   );
-};
-
-SearchBar.displayName = 'SearchBar';
-
-export default SearchBar;
+}

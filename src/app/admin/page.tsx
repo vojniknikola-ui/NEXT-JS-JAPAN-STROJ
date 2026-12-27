@@ -292,10 +292,10 @@ export default function AdminParts() {
   const [invoiceActionLoading, setInvoiceActionLoading] = useState<string | null>(null);
   const invoicePageSize = 20;
 
-  const primaryButtonClass = 'inline-flex items-center justify-center gap-2 rounded-full bg-[#ff6b00] px-6 py-3 text-sm font-semibold uppercase tracking-wide text-black shadow-[0_18px_45px_-20px_rgba(255,107,0,0.9)] transition-all hover:scale-105 hover:bg-[#ff7f1a] disabled:opacity-50 disabled:cursor-not-allowed';
-  const secondaryButtonClass = 'inline-flex items-center justify-center gap-2 rounded-full border border-white/15 px-6 py-3 text-sm font-semibold uppercase tracking-wide text-neutral-200 transition-all hover:border-[#ff6b00] hover:text-[#ff6b00] hover:scale-105';
-  const inputClass = 'w-full rounded-2xl border border-white/10 bg-[#111111] px-4 py-3 text-sm text-neutral-100 placeholder:text-neutral-500 outline-none transition focus:border-[#ff6b00]/50 focus:ring-2 focus:ring-[#ff6b00]/60';
-  const labelClass = 'block text-[0.7rem] font-semibold uppercase tracking-[0.35em] text-neutral-400 mb-2';
+  const primaryButtonClass = 'action action-primary';
+  const secondaryButtonClass = 'action action-outline';
+  const inputClass = 'w-full min-w-0 rounded-lg border border-white/15 bg-[#111111] px-3 py-3 text-base sm:text-sm text-neutral-100 placeholder:text-neutral-400 outline-none transition focus:border-[#ff6b00]/50 focus:ring-2 focus:ring-[#ff6b00]/60';
+  const labelClass = 'mb-2 block text-sm font-medium text-neutral-300';
   const validSortFields: SortField[] = ['id', 'sku', 'brand', 'model', 'title', 'stock', 'priceWithoutVAT', 'priceWithVAT', 'createdAt', 'updatedAt'];
   const canRead = authPermissions.canRead;
   const canEdit = authPermissions.canEdit;
@@ -1075,7 +1075,7 @@ export default function AdminParts() {
               Odjava
             </button>
           </div>
-          <h1 className="text-4xl font-extrabold text-white md:text-5xl">Upravljanje rezervnim dijelovima</h1>
+          <h1 className="page-title">Upravljanje rezervnim dijelovima</h1>
           <p className="max-w-2xl text-sm text-neutral-400">
             Ažurirajte ponudu komponenti, pratite stanja i kontrolirajte dostupnost u realnom vremenu.
           </p>
@@ -1083,8 +1083,8 @@ export default function AdminParts() {
 
         {/* Filters and Search */}
         <div className="flex flex-col gap-4">
-          <div className="flex items-center justify-between">
-            <div className="flex gap-2">
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex min-w-0 flex-1 gap-2 sm:max-w-md">
               <input
                 id="search-parts"
                 name="search-parts"
@@ -1092,7 +1092,7 @@ export default function AdminParts() {
                 onChange={(e) => setQ(e.target.value)}
                 placeholder="Pretraži dijelove..."
                 className={inputClass}
-                style={{ width: '300px' }}
+                aria-label="Pretraži dijelove"
               />
               <button onClick={() => refresh(q)} className={secondaryButtonClass}>
                 Traži
@@ -1178,7 +1178,7 @@ export default function AdminParts() {
           </div>
         </div>
 
-        <div className="rounded-3xl border border-white/10 bg-[#101010] p-10 shadow-[0_35px_90px_-40px_rgba(255,107,0,0.5)]">
+        <div className="rounded-xl border border-white/10 bg-panel p-4 sm:p-6 lg:p-8">
           <div className="flex flex-col gap-2 md:flex-row md:items-center md:justify-between">
             <h2 className="text-2xl font-bold text-white">{editingId ? 'Uredi postojeći dio' : 'Dodaj novi dio'}</h2>
             {editingId && canEdit && (
@@ -1716,7 +1716,7 @@ export default function AdminParts() {
           </div>
         )}
 
-        <div className="rounded-3xl border border-white/10 bg-[#101010] p-10 shadow-[0_35px_90px_-40px_rgba(255,107,0,0.5)]">
+        <div className="rounded-xl border border-white/10 bg-panel p-4 sm:p-6 lg:p-8">
           <div className="flex items-center justify-between mb-6">
             <div>
               <h2 className="text-2xl font-bold text-white">Inventory Management - Rezervni dijelovi ({filteredAndSorted.length})</h2>
@@ -1936,14 +1936,14 @@ export default function AdminParts() {
                         <button
                           onClick={() => editPart(p)}
                           disabled={loading || !canEdit}
-                          className="bg-[#ff6b00] hover:bg-[#ff7f1a] text-black px-4 py-2 rounded-full font-semibold transition-all hover:scale-105 disabled:opacity-50 text-xs"
+                          className="action action-primary px-4"
                         >
                           Uredi
                         </button>
                         <button
                           onClick={() => requestDeletePart(p.id)}
                           disabled={loading || !canDelete}
-                          className="bg-red-600 hover:bg-red-700 text-white px-4 py-2 rounded-full font-semibold transition-all hover:scale-105 disabled:opacity-50 text-xs"
+                          className="action action-danger px-4"
                         >
                           Obriši
                         </button>
