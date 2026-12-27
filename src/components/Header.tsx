@@ -1,3 +1,4 @@
+import StockWatch from '@/components/shop/StockWatch';
 import Link from 'next/link';
 import type { Page } from '@/types';
 import { HomeIcon, CatalogIcon, CartIcon, ContactIcon, PhoneIcon } from '@/lib/icons';
@@ -63,6 +64,7 @@ export default function Header({ activePage, setActivePage, cartItemCount }: Hea
           </div>
         </div>
       </header>
+      <StockWatch />
       <nav aria-label="Mobilna navigacija" className="safe-nav-padding fixed inset-x-0 bottom-0 z-[55] grid grid-cols-4 border-t border-white/15 bg-[#121416] px-1 text-white shadow-[0_-6px_24px_#0003] lg:hidden">
         {mobileLinks.map(({ id, label, href, icon: Icon }) => (
           <Link key={id} href={href} data-testid={`nav-${id}-mobile`}

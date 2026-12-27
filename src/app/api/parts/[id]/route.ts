@@ -90,11 +90,11 @@ export async function GET(_: Request, { params }: { params: Promise<{ id: string
       },
     },
   });
-  if (!row) return new Response("Not found", { status: 404 });
+  if (!row || !row.isActive || row.deletedAt) return new Response("Not found", { status: 404 });
 
   return Response.json(row, {
     headers: {
-      'Cache-Control': 'public, s-maxage=300, stale-while-revalidate=600',
+      'Cache-Control': 'no-store',
     },
   });
 }

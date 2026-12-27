@@ -1,6 +1,8 @@
 "use client";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Image from "next/image";
+import Overview from '@/components/shop/Overview';
+import { readSpecs } from '@/lib/parts/origin';
 import ConfirmDialog from '@/components/ui/ConfirmDialog';
 import { useToast } from '@/components/ui/ToastProvider';
 
@@ -1002,7 +1004,7 @@ export default function AdminParts() {
 
   if (authLoading) {
     return (
-      <div className="min-h-screen bg-gradient-to-b from-[#050505] via-[#0b0b0b] to-[#111111] px-3 py-10 text-neutral-100">
+      <div className="min-h-screen text-neutral-100 bg-gradient-to-b from-[#050505] via-[#0b0b0b] to-[#111111] px-3 py-10 text-neutral-100">
         <div className="mx-auto max-w-xl rounded-3xl border border-white/10 bg-[#101010] p-8 text-center">
           <p className="text-sm uppercase tracking-[0.35em] text-neutral-400">Admin</p>
           <h1 className="mt-3 text-2xl font-bold">Provjera sesije...</h1>
@@ -1013,7 +1015,7 @@ export default function AdminParts() {
 
   if (!canRead) {
     return (
-      <div className="min-h-screen bg-gradient-to-b from-[#050505] via-[#0b0b0b] to-[#111111] px-3 py-10 text-neutral-100">
+      <div className="min-h-screen text-neutral-100 bg-gradient-to-b from-[#050505] via-[#0b0b0b] to-[#111111] px-3 py-10 text-neutral-100">
         <div className="mx-auto max-w-xl rounded-3xl border border-white/10 bg-[#101010] p-8 shadow-[0_35px_90px_-40px_rgba(255,107,0,0.5)]">
           <p className="text-sm uppercase tracking-[0.35em] text-neutral-400">Admin Prijava</p>
           <h1 className="mt-3 text-3xl font-bold text-white">Pristup administraciji</h1>
@@ -1061,8 +1063,8 @@ export default function AdminParts() {
   }
 
   return (
-    <div className="min-h-screen bg-gradient-to-b from-[#050505] via-[#0b0b0b] to-[#111111] px-3 py-8 sm:px-4 sm:py-10 md:px-6 md:py-14 lg:py-16">
-      <div className="mx-auto w-full max-w-7xl space-y-14">
+    <div className="min-h-screen text-neutral-100 bg-gradient-to-b from-[#050505] via-[#0b0b0b] to-[#111111] px-3 py-8 sm:px-4 sm:py-10 md:px-6 md:py-10 lg:py-12">
+      <div className="mx-auto w-full max-w-7xl space-y-7 sm:space-y-9">
         <div className="flex flex-col gap-3">
           <div className="flex flex-wrap items-center gap-3">
             <span className="inline-flex w-max items-center gap-2 rounded-full border border-white/10 bg-white/5 px-4 py-1 text-[0.65rem] font-semibold uppercase tracking-[0.4em] text-neutral-300">
@@ -1077,10 +1079,11 @@ export default function AdminParts() {
           </div>
           <h1 className="page-title">Upravljanje rezervnim dijelovima</h1>
           <p className="max-w-2xl text-sm text-neutral-400">
-            Ažurirajte ponudu komponenti, pratite stanja i kontrolirajte dostupnost u realnom vremenu.
+            Pregledajte zalihe, odgovorite na upite i ažurirajte katalog.
           </p>
         </div>
 
+        <Overview canEdit={canEdit} updating={saving || loading} />
         {/* Filters and Search */}
         <div className="flex flex-col gap-4">
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
@@ -1105,7 +1108,7 @@ export default function AdminParts() {
 
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
             <div className="flex flex-col gap-1">
-              <label className="text-xs text-neutral-400 font-medium">📁 Kategorija</label>
+              <label className="text-xs text-neutral-400 font-medium">Kategorija</label>
               <select
                 value={filterCategory}
                 onChange={(e) => {
@@ -1120,7 +1123,7 @@ export default function AdminParts() {
             </div>
 
             <div className="flex flex-col gap-1">
-              <label className="text-xs text-neutral-400 font-medium">📊 Status</label>
+              <label className="text-xs text-neutral-400 font-medium">Status</label>
               <select
                 value={filterStatus}
                 onChange={(e) => {
@@ -1136,7 +1139,7 @@ export default function AdminParts() {
             </div>
 
             <div className="flex flex-col gap-1">
-              <label className="text-xs text-neutral-400 font-medium">🏷️ Brend</label>
+              <label className="text-xs text-neutral-400 font-medium">Brend</label>
               <input
                 id="filter-brand"
                 name="filter-brand"
@@ -1151,7 +1154,7 @@ export default function AdminParts() {
             </div>
 
             <div className="flex flex-col gap-1">
-              <label className="text-xs text-neutral-400 font-medium">🔄 Sortiraj</label>
+              <label className="text-xs text-neutral-400 font-medium">Sortiraj</label>
               <select
                 value={`${sortField}-${sortDirection}`}
                 onChange={(e) => {
@@ -1163,16 +1166,16 @@ export default function AdminParts() {
                 }}
                 className={inputClass}
               >
-                <option value="createdAt-desc">🕒 Najnoviji prvi</option>
+                <option value="createdAt-desc">Najnoviji prvi</option>
                 <option value="createdAt-asc">📅 Najstariji prvi</option>
                 <option value="title-asc">🔤 Naziv A-Z</option>
                 <option value="title-desc">🔡 Naziv Z-A</option>
-                <option value="brand-asc">🏷️ Brend A-Z</option>
-                <option value="brand-desc">🏷️ Brend Z-A</option>
-                <option value="priceWithoutVAT-desc">💰 Cijena ▼</option>
-                <option value="priceWithoutVAT-asc">💰 Cijena ▲</option>
-                <option value="stock-desc">📦 Zaliha ▼</option>
-                <option value="stock-asc">📦 Zaliha ▲</option>
+                <option value="brand-asc">Brend A-Z</option>
+                <option value="brand-desc">Brend Z-A</option>
+                <option value="priceWithoutVAT-desc">Cijena ▼</option>
+                <option value="priceWithoutVAT-asc">Cijena ▲</option>
+                <option value="stock-desc">Zaliha ▼</option>
+                <option value="stock-asc">Zaliha ▲</option>
               </select>
             </div>
           </div>
@@ -1322,6 +1325,17 @@ export default function AdminParts() {
                     <option value="available">Dostupno odmah</option>
                     <option value="15_days">Za 15 dana</option>
                     <option value="on_request">Po dogovoru</option>
+                  </select>
+                </div>
+                <div>
+                  <label className={labelClass} htmlFor="part-origin">Vrsta dijela</label>
+                  <select id="part-origin" className={inputClass}
+                    disabled={!canEdit || readSpecs(form.specJson) === null}
+                    value={String(readSpecs(form.specJson)?.partOrigin ?? '')}
+                    onChange={e => setForm({...form, specJson: JSON.stringify({...readSpecs(form.specJson), partOrigin:e.target.value || undefined})})}>
+                    <option value="">Bez oznake</option>
+                    <option value="original">Originalni dio</option>
+                    <option value="replacement">Zamjenski dio</option>
                   </select>
                 </div>
                 <div>
@@ -1719,7 +1733,7 @@ export default function AdminParts() {
         <div className="rounded-xl border border-white/10 bg-panel p-4 sm:p-6 lg:p-8">
           <div className="flex items-center justify-between mb-6">
             <div>
-              <h2 className="text-2xl font-bold text-white">Inventory Management - Rezervni dijelovi ({filteredAndSorted.length})</h2>
+              <h2 className="text-2xl font-bold text-white">Pregled dijelova ({filteredAndSorted.length})</h2>
               <div className="flex items-center gap-4 mt-1 flex-wrap">
                 <div className="flex items-center gap-2 flex-wrap">
                   {filterCategory && (

@@ -2,11 +2,13 @@
 
 import React, { useState, useEffect, useMemo, useCallback, useRef, useDeferredValue } from 'react';
 import { useSearchParams } from 'next/navigation';
+import { useBrands } from '@/lib/hooks/useBrands';
+import ShopTools from '@/components/shop/ShopTools';
+import RequestButton from '@/components/shop/RequestButton';
 import Button from '@/components/ui/Button';
 import ProductCard, { type PartData } from '@/components/catalog/ProductCard';
 import FilterPanel, { MobileFilters } from '@/components/catalog/FilterPanel';
 import SearchBar from '@/components/catalog/SearchBar';
-import Link from 'next/link';
 import Header from '@/components/Header';
 import Footer from '@/components/Footer';
 import { Page, SparePart, Availability } from '@/types';
@@ -35,7 +37,7 @@ export default function CatalogPage() {
 function Catalog() {
   const toast = useToast();
   const [activePage, setActivePage] = useState<Page>('catalog');
-  const { cartItemCount, addToCart } = useCart();
+  const { cartItemCount, addToCart, cartItems, isLoaded } = useCart();
   const [partsData, setPartsData] = useState<PartData[]>([]);
   const [categories, setCategories] = useState<{ id: number; name: string; slug: string }[]>([]);
   const [loading, setLoading] = useState(true);
@@ -200,13 +202,14 @@ function Catalog() {
     return () => controller.abort();
   }, [fetchCatalogPage, retry]);
 
+  const brandsFromCatalog = useBrands();
   const availableBrands = useMemo(() => {
-    const brands = new Set(selectedBrands);
+    const brands = new Set([...brandsFromCatalog, ...selectedBrands]);
     partsData.forEach(part => {
       if (part.brand) brands.add(part.brand);
     });
     return Array.from(brands).sort();
-  }, [partsData, selectedBrands]);
+  }, [partsData, selectedBrands, brandsFromCatalog]);
 
   const handleAddToCart = useCallback((part: PartData) => {
     const sparePart: SparePart = {
@@ -214,7 +217,8 @@ function Catalog() {
       name: part.title,
       brand: part.brand || '',
       model: part.model || '',
-      catalogNumber: part.catalogNumber || '',
+      catalogNumber: part.catalogNumber || part.sku,
+      currency: part.currency,
       application: part.application || '',
       delivery: part.delivery === 'available' ? Availability.Available :
                part.delivery === '15_days' ? Availability.FifteenDays :
@@ -337,9 +341,10 @@ function Catalog() {
             <h1 data-testid="catalog-title" className="page-title">Rezervni dijelovi</h1>
           </div>
           <div className="lg:w-[49%]">
-            <SearchBar searchQuery={searchQuery} setSearchQuery={setSearchQuery} />
+            <SearchBar results={loading || deferredSearchQuery !== searchQuery ? [] : partsData} searchQuery={searchQuery} setSearchQuery={setSearchQuery} />
           </div>
         </div>
+        <ShopTools query={searchQuery} />
         <div className="flex items-start gap-6 xl:gap-8">
           <aside data-testid="catalog-filters-panel" aria-label="Filteri kataloga"
             className="sticky top-24 hidden max-h-[calc(100dvh-7rem)] w-[24%] max-w-[285px] shrink-0 overflow-y-auto rounded-xl border border-white/10 bg-panel p-5 lg:block">
@@ -398,7 +403,7 @@ function Catalog() {
                 <p className="mb-6 text-sm text-neutral-300">Promijenite pojam za pretragu ili uklonite neki od filtera.</p>
                 <div className="flex flex-wrap justify-center gap-3">
                   <Button onClick={clearFilters}>Prikaži sve dijelove</Button>
-                  <Link href="/contact" className="action action-outline">Kontakt</Link>
+                  <RequestButton description={searchQuery} />
                 </div>
               </div>
             ) : (
@@ -406,6 +411,7 @@ function Catalog() {
                 <div data-testid="catalog-grid" className="grid grid-cols-1 gap-2.5 min-[350px]:grid-cols-2 sm:gap-4 lg:grid-cols-3">
                   {partsData.map((part, index) => (
                     <ProductCard key={part.id} part={part} onAddToCart={handleAddToCart}
+                      quantity={cartItems.find(entry => entry.part.id === part.id)?.quantity ?? 0} ready={isLoaded}
                       isAdded={addedToCart.has(part.id)} cardIndex={index} />
                   ))}
                 </div>

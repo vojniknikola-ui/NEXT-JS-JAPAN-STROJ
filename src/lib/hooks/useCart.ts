@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
+import { available, totalPrice, orderable } from '@/lib/pricing';
 import { SparePart, CartItem } from '@/types';
 
 export function useCart() {
@@ -16,7 +17,8 @@ export function useCart() {
     const loadCart = async () => {
       let localCartItems: CartItem[] | null = null;
       if (typeof window !== 'undefined') {
-        const savedCart = localStorage.getItem('japanStrojCart');
+        let savedCart: string | null = null;
+        try { savedCart = localStorage.getItem('japanStrojCart'); } catch { /* Use API storage. */ }
         if (savedCart) {
           try {
             const parsed = JSON.parse(savedCart) as CartItem[];
@@ -43,10 +45,11 @@ export function useCart() {
             throw new Error('Invalid cart payload');
           }
 
+          let pending = false;
+          try { pending = localStorage.getItem('japanStrojCartPending') === '1'; } catch { /* Storage unavailable */ }
           const shouldKeepLocalCart =
             Array.isArray(localCartItems) &&
-            localCartItems.length > 0 &&
-            data.length === 0;
+            (pending || (localCartItems.length > 0 && data.length === 0));
 
           if (shouldKeepLocalCart) {
             // Keep the local cart as source of truth when the API falls back to empty.
@@ -86,7 +89,11 @@ export function useCart() {
     const serialized = JSON.stringify(cartItems);
 
     if (typeof window !== 'undefined') {
-      localStorage.setItem('japanStrojCart', serialized);
+      try {
+        localStorage.setItem('japanStrojCart', serialized);
+        if (lastSyncedCartRef.current === serialized) localStorage.removeItem('japanStrojCartPending');
+        else localStorage.setItem('japanStrojCartPending', '1');
+      } catch { /* Keep operating in memory if storage is full. */ }
     }
 
     if (lastSyncedCartRef.current === serialized) {
@@ -108,7 +115,9 @@ export function useCart() {
           signal: controller.signal,
         });
         if (response.ok) {
+          if (controller.signal.aborted) return;
           lastSyncedCartRef.current = serialized;
+          try { localStorage.removeItem('japanStrojCartPending'); } catch { /* Optional cache */ }
         } else {
           console.warn('Cart save failed with status:', response.status);
         }
@@ -131,13 +140,14 @@ export function useCart() {
   }, [cartItems, isLoaded]);
 
   const addToCart = useCallback((sparePart: SparePart) => {
+    if (!available(sparePart) || !orderable(sparePart)) return;
     setCartItems(prevItems => {
       const existingItem = prevItems.find(item => item.part.id === sparePart.id);
       if (existingItem) {
         // Increase quantity if item already exists
         return prevItems.map(item =>
           item.part.id === sparePart.id
-            ? { ...item, quantity: item.quantity + 1 }
+            ? { part: sparePart, quantity: Math.min(item.quantity + 1, available(sparePart)) }
             : item
         );
       } else {
@@ -152,13 +162,14 @@ export function useCart() {
   }, []);
 
   const updateQuantity = useCallback((partId: number, quantity: number) => {
+    if (!Number.isSafeInteger(quantity)) return;
     if (quantity <= 0) {
       removeFromCart(partId);
       return;
     }
     setCartItems(prevItems =>
       prevItems.map(item =>
-        item.part.id === partId ? { ...item, quantity } : item
+        item.part.id === partId && quantity <= available(item.part) ? { ...item, quantity } : item
       )
     );
   }, [removeFromCart]);
@@ -177,12 +188,13 @@ export function useCart() {
     [cartItems]
   );
   const cartTotal = useMemo(
-    () => cartItems.reduce((total, item) => total + (item.part.priceWithVAT * item.quantity), 0),
+    () => totalPrice(cartItems),
     [cartItems]
   );
 
   return {
     cartItems,
+    refreshItems: setCartItems,
     cartItemCount,
     cartTotal,
     addToCart,

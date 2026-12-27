@@ -8,6 +8,10 @@ import Header from '@/components/Header';
 import Footer from '@/components/Footer';
 import ProductCard, { type PartData } from '@/components/catalog/ProductCard';
 import PartImage from '@/components/catalog/PartImage';
+import { unitPrice } from '@/lib/pricing';
+import { useSuggestions } from '@/components/catalog/Suggestions';
+import ShopTools from '@/components/shop/ShopTools';
+import { useBrands } from '@/lib/hooks/useBrands';
 import Button from '@/components/ui/Button';
 import { ArrowRightIcon, SearchIcon, WhatsAppIcon } from '@/lib/icons';
 import { CONTACT_INFO } from '@/lib/constants';
@@ -32,10 +36,13 @@ function catalogLink(q: string) {
 
 export default function Home() {
   const router = useRouter();
+  const [query,setQuery] = useState('');
+  const {field,suggestions} = useSuggestions(query);
   const [activePage, setActivePage] = useState<Page>('home');
   const { cartItemCount } = useCart();
   const [parts, setParts] = useState<PartData[]>([]);
-  const brands = Array.from(new Set(parts.map(part => part.brand?.trim()).filter((brand): brand is string => !!brand))).slice(0, 4);
+  const allBrands = useBrands();
+  const brands = allBrands.length ? allBrands.slice(0, 4) : Array.from(new Set(parts.map(part => part.brand?.trim()).filter((brand): brand is string => !!brand))).slice(0, 4);
   const [viewed, setViewed] = useState<ViewedPart[]>([]);
   const [loading, setLoading] = useState(true);
   const [failed, setFailed] = useState(false);
@@ -88,13 +95,14 @@ export default function Home() {
               e.preventDefault();
               const q = new FormData(e.currentTarget).get('q');
               router.push(catalogLink(String(q ?? '').trim()));
-            }} className="mt-5 flex max-w-[36rem] items-center gap-2.5 rounded-xl bg-white p-1.5 pl-4 text-black shadow-lg focus-within:ring-2 focus-within:ring-brand focus-within:ring-offset-2 focus-within:ring-offset-black sm:mt-7 sm:w-[55%] sm:pl-5">
+            }} className="relative mt-5 flex max-w-[36rem] items-center gap-2.5 rounded-xl bg-white p-1.5 pl-4 text-black shadow-lg focus-within:ring-2 focus-within:ring-brand focus-within:ring-offset-2 focus-within:ring-offset-black sm:mt-7 sm:w-[55%] sm:pl-5">
               <SearchIcon className="size-5 shrink-0 text-neutral-500" aria-hidden />
-              <input type="search" name="q" placeholder="Naziv ili kataloški broj" aria-label="Pretraga dijelova"
+              <input {...field} autoComplete="off" value={query} onChange={e => setQuery(e.target.value)} type="search" name="q" placeholder="Naziv ili kataloški broj" aria-label="Pretraga dijelova"
                 className="min-w-0 flex-1 bg-white py-2 text-base outline-none placeholder:text-sm placeholder:text-neutral-500 sm:placeholder:text-base" />
               <Button type="submit" aria-label="Pretraži katalog" className="px-3.5 sm:min-h-12 sm:px-6">
                 <span className="max-sm:sr-only">Pretraži</span><ArrowRightIcon className="size-5" />
               </Button>
+              {suggestions}
             </form>
             <div className="mt-3 flex min-h-9 flex-wrap items-center gap-x-4 text-xs font-medium sm:gap-x-5 sm:text-sm">
               {brands.length > 0 && <span className="text-neutral-400 max-[370px]:hidden">Brendovi</span>}
@@ -114,7 +122,7 @@ export default function Home() {
                 Cijeli katalog <ArrowRightIcon className="size-4 text-brand sm:size-5" />
               </Link>
             </div>
-            <div className="grid grid-cols-1 gap-2.5 min-[350px]:grid-cols-2 sm:gap-4 lg:grid-cols-4">
+            <div className="grid grid-cols-2 gap-2.5 sm:gap-4 lg:grid-cols-4">
               {shortcuts.map(({ label, query, position }) => (
                 <Link key={label} href={catalogLink(query)}
                   className={`${styles.tile} group relative flex min-h-24 flex-col items-start justify-center gap-3 overflow-hidden rounded-xl border border-white/10 px-3 transition-colors hover:border-brand focus-visible:border-brand sm:min-h-36 sm:gap-5 sm:px-6 lg:px-5 xl:min-h-40 xl:px-6`}>
@@ -126,6 +134,7 @@ export default function Home() {
             </div>
           </section>
 
+          <ShopTools home />
           {(loading || failed || parts.length > 0) && (
             <section aria-labelledby="featured" className="mt-10 sm:mt-14">
               <h2 id="featured" className="section-title mb-5 sm:mb-6">Izdvojeni dijelovi</h2>
@@ -158,7 +167,7 @@ export default function Home() {
                     </span>
                     <span className="min-w-0 text-sm font-semibold">
                       <span className="line-clamp-2 [overflow-wrap:anywhere]">{part.name}</span>
-                      <span className="text-brand">{(part.priceWithVAT * (1 - (part.discount || 0) / 100)).toFixed(2)} {part.currency || 'BAM'}</span>
+                      <span className="text-brand">{unitPrice(part).toFixed(2)} {part.currency || 'BAM'}</span>
                     </span>
                   </Link>
                 ))}

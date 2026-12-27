@@ -13,7 +13,7 @@ export const CONTACT_INFO = {
   secondaryPhoneClean: '387032740',
   email: 'kontakt@japanstroj.com',
   displayEmail: 'Kontakt@japanstroj.com',
-  address: 'Vareš, Zvijezda 32, Vareš',
+  address: 'Zvijezda 32, Vareš',
   mapsUrl: 'https://www.google.com/maps/search/?api=1&query=Vare%C5%A1%2C%20Zvijezda%2032%2C%20Vare%C5%A1',
   facebookUrl: 'https://www.facebook.com/share/1C7UZGuvCV/',
   olxUrl: 'https://olx.ba/profil/japanstroj',

@@ -88,9 +88,11 @@ export async function generateProformaPdf({
   const margin = 20;
   const contentWidth = pageWidth - margin * 2;
 
-  doc.setFillColor(255, 107, 0);
-  doc.rect(0, 0, pageWidth, 25, "F");
+  doc.setFillColor(27, 30, 33);
+  doc.rect(0, 0, pageWidth, 31, "F");
 
+  doc.setFillColor(255, 118, 24);
+  doc.rect(0, 29.5, pageWidth, 1.5, "F");
   doc.setFontSize(18);
   setPdfFont("bold");
   doc.setTextColor(255, 255, 255);
@@ -107,7 +109,7 @@ export async function generateProformaPdf({
   doc.rect(margin, 35, contentWidth, 15, "F");
   doc.setFontSize(16);
   setPdfFont("bold");
-  doc.setTextColor(255, 107, 0);
+  doc.setTextColor(188, 70, 0);
   doc.text("PREDRAČUN", pageWidth / 2, 47, { align: "center" });
 
   doc.setDrawColor(200, 200, 200);
@@ -127,7 +129,7 @@ export async function generateProformaPdf({
 
   doc.setFontSize(12);
   setPdfFont("bold");
-  doc.setTextColor(255, 107, 0);
+  doc.setTextColor(188, 70, 0);
   doc.text("PODACI O KUPCU", margin, 100);
 
   doc.setDrawColor(255, 107, 0);
@@ -159,18 +161,18 @@ export async function generateProformaPdf({
   let yPosition = 155;
 
   const drawItemsHeader = () => {
-    doc.setFillColor(255, 107, 0);
+    doc.setFillColor(27, 30, 33);
     doc.rect(margin, yPosition, contentWidth, 12, "F");
-    doc.setFontSize(10);
+    doc.setFontSize(8);
     setPdfFont("bold");
     doc.setTextColor(255, 255, 255);
 
     doc.text("R.br.", margin + 3, yPosition + 8);
-    doc.text("Naziv artikla", margin + 18, yPosition + 8);
-    doc.text("Brend/Model", margin + 80, yPosition + 8);
-    doc.text("Kol.", margin + 125, yPosition + 8);
-    doc.text("Cijena (BAM)", margin + 140, yPosition + 8);
-    doc.text("Ukupno (BAM)", margin + 170, yPosition + 8);
+    doc.text("Naziv artikla", margin + 14, yPosition + 8);
+    doc.text("Brend/Model", margin + 66, yPosition + 8);
+    doc.text("Kol.", margin + 110, yPosition + 8, { align: "right" });
+    doc.text("Cijena (BAM)", margin + 137, yPosition + 8, { align: "right" });
+    doc.text("Ukupno (BAM)", pageWidth - margin - 3, yPosition + 8, { align: "right" });
   };
 
   drawItemsHeader();
@@ -180,7 +182,7 @@ export async function generateProformaPdf({
   doc.setTextColor(0, 0, 0);
 
   cartItems.forEach((item, index) => {
-    const rowHeight = 10;
+    const rowHeight = 13;
     const minFooterStart = pageHeight - 70;
 
     if (yPosition + rowHeight > minFooterStart) {
@@ -198,16 +200,26 @@ export async function generateProformaPdf({
     }
 
     doc.text(String(index + 1), margin + 3, yPosition + 7);
-    doc.text(truncateText(doc, item.part.name, 58), margin + 18, yPosition + 7);
+    const label = item.quotedPriceWithVAT != null && item.part.discount > 0
+      ? `-${item.part.discount}%  ${item.part.name}` : item.part.name;
+    const reference = item.part.catalogNumber;
+    doc.text(truncateText(doc, label, 49), margin + 14, yPosition + (reference ? 5 : 7));
+    if (reference) {
+      doc.setTextColor(90,90,90);
+      doc.text(truncateText(doc, reference, 49), margin + 14, yPosition + 10);
+      doc.setTextColor(0,0,0);
+    }
 
     const brandModel = [];
     if (item.part.brand) brandModel.push(item.part.brand);
     if (item.part.model) brandModel.push(item.part.model);
-    doc.text(truncateText(doc, brandModel.join(" / "), 35), margin + 80, yPosition + 7);
+    doc.text(truncateText(doc, brandModel.join(" / "), 26), margin + 66, yPosition + 7);
 
-    doc.text(String(item.quantity), margin + 130, yPosition + 7);
-    doc.text(item.part.priceWithVAT.toFixed(2), margin + 145, yPosition + 7);
-    doc.text((item.part.priceWithVAT * item.quantity).toFixed(2), margin + 170, yPosition + 7);
+    doc.text(String(item.quantity), margin + 110, yPosition + 7, { align: "right" });
+    // Older invoices already recorded their final price in priceWithVAT.
+    const unit = item.quotedPriceWithVAT ?? item.part.priceWithVAT;
+    doc.text(unit.toFixed(2), margin + 137, yPosition + 7, { align: "right" });
+    doc.text((Math.round(unit * 100) * item.quantity / 100).toFixed(2), pageWidth - margin - 3, yPosition + 7, { align: "right" });
 
     yPosition += rowHeight;
   });
@@ -219,13 +231,13 @@ export async function generateProformaPdf({
   }
   doc.setDrawColor(255, 107, 0);
   doc.setLineWidth(1);
-  doc.line(margin + 140, yPosition, pageWidth - margin, yPosition);
+  doc.line(margin + 62, yPosition, pageWidth - margin, yPosition);
 
   yPosition += 8;
   setPdfFont("bold");
   doc.setFontSize(12);
-  doc.text("UKUPNO ZA PLATITI:", margin + 115, yPosition);
-  doc.text(`${cartTotal.toFixed(2)} BAM`, margin + 170, yPosition);
+  doc.text("UKUPNO ZA PLATITI:", margin + 64, yPosition);
+  doc.text(`${cartTotal.toFixed(2)} BAM`, pageWidth - margin - 3, yPosition, { align: "right" });
 
   yPosition += 20;
   if (yPosition + 28 > pageHeight - 20) {
@@ -238,9 +250,8 @@ export async function generateProformaPdf({
 
   const footerText = [
     "Ovaj predračun važi 7 dana od datuma izdavanja.",
-    "Plaćanje se vrši prema dogovoru ili putem bankovnog transfera na račun:",
-    "JAPAN STROJ d.o.o. - UniCredit Bank BiH - 338-100-00000000-00",
-    "Za dodatne informacije kontaktirajte nas na: +387 61 234 567",
+    "Za podatke o uplati i potvrdu dostupnosti kontaktirajte JapanStroj.",
+    `${CONTACT_INFO.phone}  |  ${CONTACT_INFO.email}`,
   ];
 
   footerText.forEach((text, index) => {

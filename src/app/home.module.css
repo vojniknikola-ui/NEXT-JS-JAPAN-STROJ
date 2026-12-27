@@ -1,6 +1,7 @@
 .hero {
   position: relative;
   isolation: isolate;
+  z-index: 1;
   background: #0d0f11;
   border-bottom: 1px solid #ffffff1a;
 }

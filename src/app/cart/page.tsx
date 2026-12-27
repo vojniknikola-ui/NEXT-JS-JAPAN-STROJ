@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState } from 'react';
+import RequestButton from '@/components/shop/RequestButton';
 import PartImage from '@/components/catalog/PartImage';
 import { useRouter } from 'next/navigation';
 import Header from '@/components/Header';
@@ -8,7 +9,8 @@ import Footer from '@/components/Footer';
 import ProformaInvoiceModal from '@/components/ProformaInvoiceModal';
 import ConfirmDialog from '@/components/ui/ConfirmDialog';
 import { useToast } from '@/components/ui/ToastProvider';
-import { Page } from '@/types';
+import { available, FREE_SHIPPING, linePrice, orderable, savings, unitPrice } from '@/lib/pricing';
+import { CartItem, Page } from '@/types';
 import { useCart } from '@/lib/hooks/useCart';
 import { CONTACT_INFO } from '@/lib/constants';
 import { MinusIcon, PlusIcon, TrashIcon, ShoppingBagIcon, ArrowLeftIcon, ViberIcon, WhatsAppIcon } from '@/lib/icons';
@@ -17,28 +19,39 @@ export default function CartPage() {
    const router = useRouter();
    const toast = useToast();
    const [activePage, setActivePage] = useState<Page>('cart');
-   const { cartItems, cartItemCount, cartTotal, updateQuantity, removeFromCart, clearCart } = useCart();
+   const { cartItems, cartItemCount, cartTotal, refreshItems, updateQuantity, removeFromCart, clearCart } = useCart();
    const [isOrdering, setIsOrdering] = useState(false);
    const [showClearConfirm, setShowClearConfirm] = useState(false);
    const [showProformaModal, setShowProformaModal] = useState(false);
 
+  const blocked = cartItems.some(({part, quantity}) => quantity > available(part) || !orderable(part));
+  const saved = savings(cartItems);
   const handleOrder = async (channel: 'whatsapp' | 'viber') => {
-    if (cartItems.length === 0) return;
-
+    if (blocked || isOrdering || !cartItems.length) return;
     setIsOrdering(true);
-
-    const orderItems = cartItems.map(item =>
-      `${item.quantity}x ${item.part.name} (${item.part.brand} ${item.part.model}) - ${(item.part.priceWithVAT * item.quantity).toFixed(2)} BAM`
-    ).join('\n');
-
-    const totalMessage = `UKUPNO: ${cartTotal.toFixed(2)} BAM`;
-    const fullMessage = `JapanStroj narudžba\n\n${orderItems}\n\n${totalMessage}\n\nKontaktirajte nas za potvrdu narudžbe.`;
-    const encodedMessage = encodeURIComponent(fullMessage);
-    const whatsappUrl = `https://wa.me/${CONTACT_INFO.phoneClean}?text=${encodedMessage}`;
-    const viberUrl = `viber://chat?number=%2B${CONTACT_INFO.phoneClean}&text=${encodedMessage}`;
-
-    window.open(channel === 'whatsapp' ? whatsappUrl : viberUrl, '_blank');
-    setIsOrdering(false);
+    try {
+      const response = await fetch('/api/checkout', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(cartItems.map(({part, quantity}) => ({part: {id: part.id}, quantity}))),
+      });
+      const data: {cartItems: CartItem[]; cartTotal: number; error?: string} = await response.json();
+      if (!response.ok) throw new Error(data.error || 'Pokušajte ponovo.');
+      if (data.cartTotal !== cartTotal || data.cartItems.some((item, i) => linePrice(item) !== linePrice(cartItems[i]))) {
+        refreshItems(data.cartItems);
+        toast.warning('Cijene su ažurirane', 'Provjerite novi iznos i potvrdite narudžbu.');
+        return;
+      }
+      const lines = data.cartItems.map(item =>
+        `${item.quantity} × ${item.part.name} (${[item.part.brand, item.part.model, item.part.catalogNumber].filter(Boolean).join(' ')}) — ${linePrice(item).toFixed(2)} BAM`
+      );
+      const message = encodeURIComponent(['JapanStroj narudžba', ...lines,
+        `Ukupno ${data.cartTotal.toFixed(2)} BAM`, 'Kontaktirajte me za potvrdu narudžbe.'].join('\n'));
+      window.location.assign(channel === 'whatsapp'
+        ? `https://wa.me/${CONTACT_INFO.phoneClean}?text=${message}`
+        : `viber://chat?number=%2B${CONTACT_INFO.phoneClean}&text=${message}`);
+    } catch (error) {
+      toast.error('Provjerite košaricu', error instanceof Error ? error.message : 'Pokušajte ponovo.');
+    } finally { setIsOrdering(false); }
   };
 
   const confirmClearCart = () => {
@@ -108,13 +121,15 @@ export default function CartPage() {
                               <div className="text-xs sm:text-sm text-neutral-400 space-y-0.5 sm:space-y-1">
                                 {item.part.brand && <p className="truncate">Brend: {item.part.brand}</p>}
                                 {item.part.model && <p className="truncate">Model: {item.part.model}</p>}
+                                <p className={item.quantity >= available(item.part) ? 'text-orange-300' : ''}>Na stanju {available(item.part)} kom.</p>
+                                {item.part.discount > 0 && <p className="text-emerald-300">Popust {item.part.discount}%</p>}
                                 {item.part.catalogNumber && <p className="truncate">Kat. broj: {item.part.catalogNumber}</p>}
                               </div>
                             </div>
                             
                             {/* Remove Button - Mobile Top Right */}
                             <button
-                              onClick={() => removeFromCart(item.part.id)}
+                              disabled={isOrdering} onClick={() => removeFromCart(item.part.id)}
                               data-testid={`cart-remove-${item.part.id}`}
                               aria-label={`Ukloni ${item.part.name}`}
                               className="action action-icon shrink-0 text-neutral-400 hover:bg-red-400/10 hover:text-red-300"
@@ -128,8 +143,8 @@ export default function CartPage() {
                             {/* Quantity Controls */}
                             <div className="flex items-center bg-shell border border-white/10 rounded-lg">
                               <button
-                                onClick={() => updateQuantity(item.part.id, item.quantity - 1)}
-                                disabled={item.quantity <= 1}
+                                onClick={() => updateQuantity(item.part.id, Math.min(item.quantity - 1, available(item.part)))}
+                                disabled={isOrdering || item.quantity <= 1 || available(item.part) === 0}
                                 aria-label="Smanji količinu"
                                 data-testid={`cart-decrease-${item.part.id}`}
                                 className="action action-icon hover:enabled:bg-white/10 hover:enabled:text-brand disabled:text-neutral-500"
@@ -139,6 +154,7 @@ export default function CartPage() {
                               <span data-testid={`cart-qty-${item.part.id}`} className="w-10 sm:w-12 text-center font-semibold text-white text-base sm:text-lg min-w-[2.5rem]">{item.quantity}</span>
                               <button
                                 onClick={() => updateQuantity(item.part.id, item.quantity + 1)}
+                                disabled={isOrdering || item.quantity >= available(item.part)}
                                 aria-label="Povećaj količinu"
                                 data-testid={`cart-increase-${item.part.id}`}
                                 className="action action-icon hover:enabled:bg-white/10 hover:enabled:text-brand disabled:text-neutral-500"
@@ -150,11 +166,11 @@ export default function CartPage() {
                             {/* Price */}
                             <div className="text-right">
                               <p className="text-base font-bold tabular-nums text-white sm:text-xl">
-                                {(item.part.priceWithVAT * item.quantity).toFixed(2)} BAM
+                                {linePrice(item).toFixed(2)} {item.part.currency || 'BAM'}
                               </p>
                               {item.quantity > 1 && (
                                 <p className="text-xs sm:text-sm text-neutral-400">
-                                  {item.part.priceWithVAT.toFixed(2)} BAM × {item.quantity}
+                                  {unitPrice(item.part).toFixed(2)} {item.part.currency || 'BAM'} × {item.quantity}
                                 </p>
                               )}
                             </div>
@@ -173,7 +189,7 @@ export default function CartPage() {
                       <p className="text-sm sm:text-base text-neutral-400">
                         {cartItemCount} {cartItemCount === 1 ? 'artikl' : cartItemCount < 5 ? 'artikla' : 'artikala'}
                       </p>
-                      {cartTotal >= 500 && (
+                      {cartTotal >= FREE_SHIPPING && (
                         <div data-testid="free-shipping-message" className="flex items-center gap-2 mt-2">
                           <div className="w-2 h-2 bg-green-500 rounded-full"></div>
                           <span className="text-xs text-green-400 font-medium">Besplatna dostava!</span>
@@ -185,23 +201,29 @@ export default function CartPage() {
                         <span data-testid="cart-total">{cartTotal.toFixed(2)} BAM</span>
                       </p>
                       <p className="text-xs sm:text-sm text-neutral-400">PDV uključen</p>
-                      {cartTotal < 500 && (
+                      {saved > 0 && <p className="mt-1 text-sm font-semibold text-emerald-300">Ušteda {saved.toFixed(2)} BAM</p>}
+                      <progress aria-label="Do besplatne dostave" max={FREE_SHIPPING} value={Math.min(FREE_SHIPPING, cartTotal)}
+                        className="mt-3 block h-2 w-full max-w-sm overflow-hidden rounded-full accent-brand [&::-webkit-progress-bar]:bg-black/35 [&::-webkit-progress-value]:rounded-full [&::-webkit-progress-value]:bg-brand" />
+                      {cartTotal < FREE_SHIPPING && (
                         <p className="text-xs text-neutral-400 mt-1">
-                          Još {(500 - cartTotal).toFixed(2)} BAM za besplatnu dostavu
+                          Još {(FREE_SHIPPING - cartTotal).toFixed(2)} BAM za besplatnu dostavu
                         </p>
                       )}
                     </div>
                   </div>
 
+                  {blocked && <RequestButton className="mt-3" description={cartItems.map(({part,quantity}) =>
+                    `${quantity} × ${part.name} ${part.catalogNumber}`).join('\n')} />}
+                  {blocked && <p role="alert" className="mt-4 text-sm text-orange-300">Provjerite raspoložive količine. Za stavke bez zaliha ili cijene u BAM zatražite ponudu.</p>}
                   <div className="mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
                     <button
-                      onClick={() => setShowClearConfirm(true)}
+                      disabled={isOrdering} onClick={() => setShowClearConfirm(true)}
                       className="action action-danger max-lg:order-last"
                     >
                       Isprazni košaricu
                     </button>
                     <button
-                      onClick={() => setShowProformaModal(true)}
+                      disabled={isOrdering || blocked} onClick={() => setShowProformaModal(true)}
                       data-testid="open-proforma-modal"
                       className="action action-outline max-lg:order-3"
                     >
@@ -212,13 +234,13 @@ export default function CartPage() {
                     </button>
                     <button
                       onClick={() => handleOrder('whatsapp')}
-                      disabled={isOrdering}
+                      disabled={isOrdering || blocked}
                       className="action action-primary"
                     >
                       {isOrdering ? (
                         <>
                           <div className="w-4 h-4 sm:w-5 sm:h-5 border-2 border-black/30 border-t-black rounded-full animate-spin"></div>
-                          <span className="text-sm">Slanje narudžbe...</span>
+                          <span className="text-sm">Provjera…</span>
                         </>
                       ) : (
                         <>
@@ -229,7 +251,7 @@ export default function CartPage() {
                     </button>
                     <button
                       onClick={() => handleOrder('viber')}
-                      disabled={isOrdering}
+                      disabled={isOrdering || blocked}
                       className="action action-outline"
                     >
                       <ViberIcon className="w-4 h-4 sm:w-5 sm:h-5" />
@@ -247,7 +269,7 @@ export default function CartPage() {
                   <div className="space-y-2 sm:space-y-3 text-xs sm:text-sm text-neutral-300">
                     <div className="flex items-start gap-2">
                       <span className="text-green-400 mt-0.5">✓</span>
-                      <p><strong className="text-white">Besplatna dostava</strong> za narudžbe preko 500 BAM</p>
+                      <p><strong className="text-white">Besplatna dostava</strong> za narudžbe od {FREE_SHIPPING} BAM</p>
                     </div>
                     <div className="flex items-start gap-2">
                       <span className="text-green-400 mt-0.5">✓</span>

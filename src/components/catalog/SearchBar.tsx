@@ -1,18 +1,23 @@
 import { useRef } from 'react';
+import type { PartData } from './ProductCard';
+import { useSuggestions } from './Suggestions';
 import { SearchIcon, XIcon } from '@/lib/icons';
 
 interface SearchBarProps {
   searchQuery: string;
+  results: PartData[];
   setSearchQuery: (query: string) => void;
 }
 
-export default function SearchBar({ searchQuery, setSearchQuery }: SearchBarProps) {
+export default function SearchBar({ searchQuery, setSearchQuery, results }: SearchBarProps) {
+  const {field,suggestions} = useSuggestions(searchQuery,results);
   const input = useRef<HTMLInputElement>(null);
 
   return (
-    <div role="search" className="flex min-h-[50px] flex-1 items-center gap-3 rounded-lg border border-white/20 bg-panel pl-4 pr-1 focus-within:border-brand focus-within:ring-2 focus-within:ring-brand/25">
+    <div role="search" className="relative flex min-h-[50px] flex-1 items-center gap-3 rounded-lg border border-white/20 bg-panel pl-4 pr-1 focus-within:border-brand focus-within:ring-2 focus-within:ring-brand/25">
       <SearchIcon aria-hidden className="size-5 shrink-0 text-brand" />
       <input
+        {...field}
         ref={input}
         data-testid="catalog-search"
         type="search"
@@ -25,6 +30,7 @@ export default function SearchBar({ searchQuery, setSearchQuery }: SearchBarProp
         spellCheck={false}
         aria-label="Pretraga kataloga"
       />
+      {suggestions}
       {searchQuery && (
         <button type="button" onClick={() => { setSearchQuery(''); input.current?.focus(); }}
           className="action action-icon text-neutral-300 hover:bg-white/10" aria-label="Obriši pretragu">

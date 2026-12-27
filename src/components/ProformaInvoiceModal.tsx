@@ -106,6 +106,9 @@ export default function ProformaInvoiceModal({
         throw new Error(error.error || 'Došlo je do greške prilikom generisanja predračuna');
       }
 
+      if (response.headers.get('x-db-saved') === 'false') {
+        throw new Error('Spremanje nije potvrđeno. Pokušajte ponovo.');
+      }
       const invoiceNumber = response.headers.get('x-invoice-number') || 'predracun';
       const pdfBlob = await response.blob();
 
@@ -137,7 +140,8 @@ export default function ProformaInvoiceModal({
       const message =
         error instanceof Error ? error.message : 'Došlo je do greške prilikom generisanja predračuna';
       setSubmitError(message);
-      toast.error('Generisanje nije uspjelo', message);
+      requestAnimationFrame(() => document.querySelector('dialog[open] [role="alert"]')?.scrollIntoView({block:'center'}));
+
     } finally {
       setIsGenerating(false);
     }
@@ -286,7 +290,7 @@ export default function ProformaInvoiceModal({
             className="flex-1"
             data-testid="generate-proforma-button"
           >
-            {isGenerating ? 'Generisanje...' : 'Generiši PDF'}
+            {isGenerating ? 'Spremanje…' : submitError && !Object.keys(fieldErrors).length ? 'Pokušaj ponovo' : 'Generiši PDF'}
           </Button>
         </div>
       </div>

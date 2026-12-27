@@ -10,7 +10,11 @@ import Footer from '@/components/Footer';
 import { Page, SparePart, Availability } from '@/types';
 import { ArrowLeftIcon, ShareIcon, FacebookIcon, CopyIcon, CheckIcon, CartIcon, WhatsAppIcon } from '@/lib/icons';
 import { useCart } from '@/lib/hooks/useCart';
-import { useSpareParts } from '@/lib/hooks/useSpareParts';
+import ProductCard, { type PartData } from '@/components/catalog/ProductCard';
+import { available, orderable, unitPrice } from '@/lib/pricing';
+import { origin } from '@/lib/parts/origin';
+import RequestButton from '@/components/shop/RequestButton';
+import { WatchButton } from '@/components/shop/StockWatch';
 import { useToast } from '@/components/ui/ToastProvider';
 import ImageLightbox from '@/components/ui/ImageLightbox';
 import ProductDetailLoadingScreen from '@/components/product/ProductDetailLoadingScreen';
@@ -45,11 +49,11 @@ export default function ProductDetailPage() {
   const productId = parseInt(params.id as string);
 
   const [activePage, setActivePage] = useState<Page>('productDetail');
-  const { cartItemCount, addToCart } = useCart();
-  const { getRecommendations } = useSpareParts();
+  const { cartItemCount, addToCart, cartItems, isLoaded } = useCart();
+  const [originLabel,setOriginLabel] = useState('');
   const [product, setProduct] = useState<SparePart | null>(null);
   const [isLoading, setIsLoading] = useState(true);
-  const [recommendations, setRecommendations] = useState<SparePart[]>([]);
+  const [recommendations, setRecommendations] = useState<(PartData & {reason:string})[]>([]);
   const [shareMenuOpen, setShareMenuOpen] = useState(false);
   const [linkCopied, setLinkCopied] = useState(false);
   const [isAdded, setIsAdded] = useState(false);
@@ -105,9 +109,10 @@ export default function ProductDetailPage() {
         const sparePart: SparePart = {
           id: data.id,
           name: data.title,
+          currency: typeof data.currency === 'string' ? data.currency : 'BAM',
           brand: typeof data.brand === 'string' ? data.brand : '',
           model: typeof data.model === 'string' ? data.model : '',
-          catalogNumber: typeof data.catalogNumber === 'string' ? data.catalogNumber : '',
+          catalogNumber: String(data.catalogNumber || data.sku || ''),
           application: typeof data.application === 'string' ? data.application : '',
           delivery: data.delivery === 'available'
             ? Availability.Available
@@ -147,7 +152,12 @@ export default function ProductDetailPage() {
         }
 
         setProduct(sparePart);
-        setRecommendations(getRecommendations(sparePart, 3));
+        setOriginLabel(origin(typeof data.specJson === 'string' ? data.specJson : undefined));
+        setRecommendations([]);
+        fetch(`/api/related?partId=${productId}`, {signal:controller.signal})
+          .then(res => res.ok ? res.json() : [])
+          .then(items => { if (isActive && Array.isArray(items)) setRecommendations(items); })
+          .catch(() => { /* Related parts never block the product page. */ });
       } catch (error) {
         if (error instanceof DOMException && error.name === 'AbortError') {
           return;
@@ -170,7 +180,7 @@ export default function ProductDetailPage() {
       isActive = false;
       controller.abort();
     };
-  }, [productId, getRecommendations]);
+  }, [productId]);
 
   useEffect(() => {
     if (product && typeof window !== 'undefined') {
@@ -188,7 +198,7 @@ export default function ProductDetailPage() {
           discount: product.discount,
           thumbUrl: product.thumbUrl,
           blurData: product.blurData,
-          currency: 'BAM',
+          currency: product.currency || 'BAM',
         };
         const updated = [slimProduct, ...current.filter((p) => p.id !== product.id)].slice(0, 4);
         localStorage.setItem(key, JSON.stringify(updated));
@@ -226,8 +236,13 @@ export default function ProductDetailPage() {
   };
 
   const productUrl = typeof window !== 'undefined' ? window.location.href : '';
-  const priceAfterDiscount = product ? product.priceWithVAT * (1 - product.discount / 100) : 0;
-  const shareMessage = encodeURIComponent(`Pogledaj ${product?.name} (${product?.catalogNumber}) za ${priceAfterDiscount.toFixed(2)} BAM: ${productUrl}`);
+  const priceAfterDiscount = product ? unitPrice(product) : 0;
+  const inCart = cartItems.find(item => item.part.id === productId)?.quantity ?? 0;
+  const inStock = product && available(product) > 0;
+  const atLimit = product && inCart >= available(product);
+  const description = product && [product.name, product.brand, product.model, product.catalogNumber].filter(Boolean).join(' · ');
+  const shareMessage = encodeURIComponent([product?.name,product?.catalogNumber,
+    priceAfterDiscount ? `${priceAfterDiscount.toFixed(2)} ${product?.currency}` : 'Cijena na upit',productUrl].filter(Boolean).join(' · '));
   const facebookShareUrl = `https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(productUrl)}`;
 
   if (isLoading) {
@@ -367,7 +382,11 @@ export default function ProductDetailPage() {
                     <p className="eyebrow mb-3">{[product.brand, product.model].filter(Boolean).join(' · ')}</p>
                   )}
                   <h1 className="mb-4 text-2xl font-bold leading-tight tracking-tight text-white sm:text-4xl">{product.name}</h1>
-                  <AvailabilityBadge availability={product.delivery} />
+                  <div className="flex flex-wrap items-center gap-2">
+                    {originLabel && <span className="rounded bg-white/10 px-3 py-1 text-xs">{originLabel}</span>}
+                    {inStock ? <AvailabilityBadge availability={product.delivery} /> : <span className="text-sm text-orange-300">Nema na stanju</span>}
+                    {inStock && <span className="text-sm text-neutral-300">{available(product)} kom. na stanju</span>}
+                  </div>
                 </div>
 
                 <dl className="divide-y divide-white/10 text-sm">
@@ -387,23 +406,32 @@ export default function ProductDetailPage() {
 
                 <div className="rounded-xl border border-white/10 bg-panel p-4 sm:p-6">
                   <div className="flex flex-wrap items-center gap-x-3 gap-y-1 tabular-nums">
-                    <strong className="text-3xl font-bold tracking-tight text-white">{priceAfterDiscount.toFixed(2)} BAM</strong>
+                    <strong className="text-3xl font-bold tracking-tight text-white">{priceAfterDiscount ? `${priceAfterDiscount.toFixed(2)} ${product.currency}` : 'Cijena na upit'}</strong>
                     {product.discount > 0 && (
                       <>
-                        <del className="text-sm text-neutral-400">{product.priceWithVAT.toFixed(2)} BAM</del>
+                        <del className="text-sm text-neutral-400">{product.priceWithVAT.toFixed(2)} {product.currency}</del>
                         <span className="rounded bg-orange-400/10 px-2 py-1 text-sm font-bold text-orange-300">−{product.discount}%</span>
                       </>
                     )}
                   </div>
                   <p className="mt-2 text-xs text-neutral-300 sm:text-sm">PDV uključen</p>
                   <p className="mt-1 text-xs text-neutral-400 sm:text-sm">
-                    {product.discount > 0 ? 'Prije popusta bez PDV-a' : 'Bez PDV-a'} {product.priceWithoutVAT.toFixed(2)} BAM
+                    {product.discount > 0 ? 'Prije popusta bez PDV-a' : 'Bez PDV-a'} {product.priceWithoutVAT.toFixed(2)} {product.currency}
                   </p>
-                  <Button data-testid="product-add-to-cart" onClick={handleAddToCart} disabled={isAdded}
-                    variant={isAdded ? 'success' : 'primary'} size="lg" className="mt-5 w-full px-2">
-                    {isAdded ? <><CheckIcon className="size-5" /> Dodano u košaricu</> :
-                      <><CartIcon className="size-5" /> Dodaj u košaricu</>}
-                  </Button>
+                  <div className="mt-5 max-lg:fixed max-lg:inset-x-0 max-lg:bottom-[calc(68px+env(safe-area-inset-bottom))] max-lg:z-40 max-lg:flex max-lg:items-center max-lg:gap-3 max-lg:border-t max-lg:border-white/10 max-lg:bg-shell max-lg:px-4 max-lg:py-2">
+                    {inStock && orderable(product) && <strong className="shrink-0 text-sm tabular-nums lg:hidden">{priceAfterDiscount.toFixed(2)} BAM</strong>}
+                    {!inStock || !orderable(product) ?
+                      <RequestButton primary stock={!inStock} description={description || product.name} partId={product.id} className="w-full" />
+                    : atLimit && !isAdded ?
+                      <Link className="action action-primary w-full" href="/cart">Pogledaj košaricu</Link>
+                    : <Button data-testid="product-add-to-cart" onClick={handleAddToCart} disabled={isAdded || !isLoaded}
+                        variant={isAdded ? 'success' : 'primary'} className="w-full px-1.5 max-[360px]:text-xs lg:min-h-[52px] lg:text-base">
+                        {isAdded ? <><CheckIcon className="size-5" /> Dodano u košaricu</> :
+                          <><CartIcon className="size-5" /> Dodaj u košaricu</>}
+                      </Button>}
+                  </div>
+                  {!inStock && <WatchButton id={product.id} />}
+                  {(!inStock || orderable(product)) && <RequestButton description={description || product.name} partId={product.id} className="mt-2 w-full" />}
                 </div>
               </div>
             </div>
@@ -426,62 +454,25 @@ export default function ProductDetailPage() {
             </div>
             )}
 
-            {/* Recommended Products */}
             {recommendations.length > 0 && (
-              <div className="mt-12 sm:mt-16">
-                <h2 className="section-title mb-6">Preporučeni proizvodi</h2>
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-6">
-                  {recommendations.map((recommendedProduct) => (
-                    <Link
-                      key={recommendedProduct.id}
-                      href={`/product/${recommendedProduct.id}`}
-                      className="group min-w-0 rounded-xl border border-white/10 bg-panel p-4 transition-colors hover:border-brand"
-                    >
-                      <div className="relative mb-3 h-44 overflow-hidden rounded-lg bg-white">
-                        <PartImage src={recommendedProduct.thumbUrl} fallback={recommendedProduct.imageUrl} alt={recommendedProduct.name}
-                          sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
-                          blurData={recommendedProduct.blurData} className="transition-transform group-hover:scale-[1.04]" />
-                      </div>
-
-                      <div className="space-y-2">
-                        <h3 className="text-sm font-semibold text-white line-clamp-2 group-hover:text-[#ff6b00] transition-colors">
-                          {recommendedProduct.name}
-                        </h3>
-                        <p className="text-xs text-neutral-400">
-                          {[recommendedProduct.brand, recommendedProduct.model].filter(Boolean).join(' · ')}
-                        </p>
-
-                        {/* Recommendation Reasons */}
-                        {recommendedProduct.recommendationReasons && recommendedProduct.recommendationReasons.length > 0 && (
-                          <div className="flex flex-wrap gap-1">
-                            {recommendedProduct.recommendationReasons.slice(0, 2).map((reason, idx) => (
-                              <span key={idx} className="text-[10px] bg-[#ff6b00]/20 text-[#ff6b00] px-2 py-0.5 rounded-full">
-                                {reason}
-                              </span>
-                            ))}
-                          </div>
-                        )}
-
-                        <div className="flex items-center justify-between">
-                          <span className="text-sm font-bold text-[#ff6b00]">
-                            {(recommendedProduct.priceWithVAT * (1 - recommendedProduct.discount / 100)).toFixed(2)} BAM
-                          </span>
-                          {recommendedProduct.discount > 0 && (
-                            <span className="text-xs bg-green-500/20 text-green-400 px-2 py-1 rounded-full">
-                              -{recommendedProduct.discount}%
-                            </span>
-                          )}
-                        </div>
-                      </div>
-                    </Link>
+              <section className="mt-12 sm:mt-16">
+                <h2 className="section-title">Povezani dijelovi</h2>
+                <p className="mb-5 mt-2 text-sm text-neutral-300">Provjerite odgovara li kataloški broj vašem stroju.</p>
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                  {recommendations.map((item,index) => (
+                    <div className="grid grid-rows-[auto_1fr] gap-2" key={item.id}>
+                      <span className="text-xs font-semibold uppercase tracking-wide text-orange-300">{item.reason}</span>
+                      <ProductCard part={item} cardIndex={index} />
+                    </div>
                   ))}
                 </div>
-              </div>
+              </section>
             )}
           </div>
         </div>
       </main>
       <Footer />
+      <div className="h-16 bg-shell lg:hidden" />
 
       {lightboxOpen && (
         <ImageLightbox 

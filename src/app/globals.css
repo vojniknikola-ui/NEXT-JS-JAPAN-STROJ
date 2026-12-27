@@ -260,3 +260,14 @@ body {
     scroll-behavior: auto !important;
   }
 }
+
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .action-primary:hover:not(:disabled) {
+    transform: translateY(-1px);
+    box-shadow: 0 4px 16px rgb(255 118 24 / 20%);
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .action-success:disabled > svg { animation: check-in .2s ease-out; }
+  @keyframes check-in { from { opacity: 0; transform: scale(.6); } }
+}

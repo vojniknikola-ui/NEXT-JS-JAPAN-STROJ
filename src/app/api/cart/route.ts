@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { CartItem } from '@/types';
+import { checkCart, CartError } from '@/lib/checkout';
 
 // Generate a unique cart ID for anonymous users
 function generateCartId(): string {
@@ -35,7 +35,13 @@ export async function GET(request: NextRequest) {
       
       if (result.length > 0) {
         const cartData = JSON.parse(result[0].data);
-        return NextResponse.json(cartData);
+        if (!cartData.length) return NextResponse.json([]);
+        try {
+          return NextResponse.json((await checkCart(cartData, 'restore')).cartItems);
+        } catch (error) {
+          if (error instanceof CartError) return NextResponse.json(cartData);
+          throw error;
+        }
       }
     } catch (dbError) {
       console.error('Database failed for cart retrieval:', dbError);
@@ -50,7 +56,7 @@ export async function GET(request: NextRequest) {
 
 export async function POST(request: NextRequest) {
   try {
-    const cartItems: CartItem[] = await request.json();
+    const input: unknown = await request.json();
     const cartId = getCartId(request);
 
     if (!hasCartDatabase()) {
@@ -67,6 +73,7 @@ export async function POST(request: NextRequest) {
     try {
       const { db, withRetry } = await import('@/db');
       const { carts } = await import('@/db/schema');
+      const cartItems = Array.isArray(input) && !input.length ? [] : (await checkCart(input)).cartItems;
       const now = new Date();
 
       await withRetry(async () => 
@@ -94,15 +101,8 @@ export async function POST(request: NextRequest) {
 
       return response;
     } catch (dbError) {
-      console.error('Database failed:', dbError);
-      const response = NextResponse.json({ success: true });
-      response.cookies.set('japanStrojCartId', cartId, {
-        httpOnly: true,
-        secure: process.env.NODE_ENV === 'production',
-        sameSite: 'lax',
-        maxAge: 60 * 60 * 24 * 30,
-      });
-      return response;
+      if (dbError instanceof CartError) return NextResponse.json({ error: dbError.message }, { status: 409 });
+      return NextResponse.json({ error: 'Košarica je ostala na uređaju. Sinhronizacija nije uspjela.' }, { status: 503 });
     }
   } catch (error) {
     console.error('Error saving cart:', error);

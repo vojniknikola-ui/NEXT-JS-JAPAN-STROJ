@@ -16,11 +16,14 @@ interface ImageLightboxProps {
 }
 
 export default function ImageLightbox({ images, initialIndex = 0, onClose }: ImageLightboxProps) {
+  const touch = React.useRef<{x:number;y:number} | null>(null);
+  const [zoom,setZoom] = useState(false);
   const [current, setCurrent] = useState(initialIndex);
   const [isAnimating, setIsAnimating] = useState(false);
 
   const prev = useCallback(() => {
     if (isAnimating || images.length <= 1) return;
+    setZoom(false);
     setIsAnimating(true);
     setCurrent((c) => (c - 1 + images.length) % images.length);
     setTimeout(() => setIsAnimating(false), 300);
@@ -28,6 +31,7 @@ export default function ImageLightbox({ images, initialIndex = 0, onClose }: Ima
 
   const next = useCallback(() => {
     if (isAnimating || images.length <= 1) return;
+    setZoom(false);
     setIsAnimating(true);
     setCurrent((c) => (c + 1) % images.length);
     setTimeout(() => setIsAnimating(false), 300);
@@ -51,17 +55,19 @@ export default function ImageLightbox({ images, initialIndex = 0, onClose }: Ima
   const img = images[current];
 
   return (
-    <div
+    <div role="dialog" aria-label="Galerija dijela" aria-modal="true"
       className="fixed inset-0 z-[9999] flex items-center justify-center"
       onClick={onClose}
     >
       {/* Backdrop */}
       <div className="absolute inset-0 bg-black/92 backdrop-blur-xl" />
 
+      <button className="action action-outline absolute left-4 top-4 z-20 px-3" aria-pressed={zoom}
+        onClick={e => {e.stopPropagation(); setZoom(!zoom);}}>{zoom ? 'Smanji' : 'Povećaj'}</button>
       {/* Close */}
       <button
         onClick={onClose}
-        className="absolute top-4 right-4 z-10 w-10 h-10 rounded-full bg-white/10 hover:bg-white/20 border border-white/20 flex items-center justify-center text-white transition-all hover:scale-110"
+        className="absolute top-4 right-4 z-20 w-11 h-11 rounded-full bg-white/10 hover:bg-white/20 border border-white/20 flex items-center justify-center text-white transition-all hover:scale-110"
         aria-label="Zatvori"
       >
         <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -78,11 +84,24 @@ export default function ImageLightbox({ images, initialIndex = 0, onClose }: Ima
 
       {/* Main Image */}
       <div
-        className="relative z-10 max-w-5xl w-full mx-4 max-h-[85vh] flex items-center justify-center"
+        className={zoom ? "relative z-10 h-[70dvh] w-full overflow-auto overscroll-contain" : "relative z-10 mx-4 w-full max-w-5xl touch-pan-y"}
+        onTouchStart={e => {
+          const point = e.touches[0];
+          touch.current = !zoom && e.touches.length === 1 ? {x:point.clientX,y:point.clientY} : null;
+        }}
+        onTouchEnd={e => {
+          const point=e.changedTouches[0], start=touch.current;
+          touch.current=null;
+          if (!start || zoom) return;
+          const dx = point.clientX-start.x;
+          if (Math.abs(dx)>45 && Math.abs(dx)>1.5*Math.abs(point.clientY-start.y)) {
+            if (dx<0) next(); else prev();
+          }
+        }}
         onClick={(e) => e.stopPropagation()}
       >
         <div
-          className={`relative w-full max-h-[85vh] transition-opacity duration-300 ${isAnimating ? 'opacity-0' : 'opacity-100'}`}
+          className={`relative ${zoom ? 'w-[200%] h-[140dvh]' : 'w-full max-h-[70dvh]'} transition-opacity duration-300 ${isAnimating ? 'opacity-0' : 'opacity-100'}`}
           style={{ aspectRatio: '4/3' }}
         >
           <Image
@@ -91,7 +110,7 @@ export default function ImageLightbox({ images, initialIndex = 0, onClose }: Ima
             alt={`Slika ${current + 1}`}
             fill
             className="object-contain"
-            sizes="90vw"
+            sizes={zoom ? "200vw" : "90vw"}
             priority
             placeholder={img.blurData ? 'blur' : 'empty'}
             blurDataURL={img.blurData || undefined}
@@ -104,7 +123,7 @@ export default function ImageLightbox({ images, initialIndex = 0, onClose }: Ima
         <>
           <button
             onClick={(e) => { e.stopPropagation(); prev(); }}
-            className="absolute left-4 z-10 w-12 h-12 rounded-full bg-black/60 hover:bg-[#ff6b00] border border-white/10 hover:border-[#ff6b00] flex items-center justify-center text-white transition-all duration-200 hover:scale-110 group"
+            className="absolute left-2 z-10 w-12 h-12 rounded-full bg-black/60 hover:bg-[#ff6b00] border border-white/10 hover:border-[#ff6b00] flex items-center justify-center text-white transition-all duration-200 hover:scale-110 group"
             aria-label="Prethodna slika"
           >
             <svg className="w-5 h-5 transition-transform group-hover:-translate-x-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -113,7 +132,7 @@ export default function ImageLightbox({ images, initialIndex = 0, onClose }: Ima
           </button>
           <button
             onClick={(e) => { e.stopPropagation(); next(); }}
-            className="absolute right-4 z-10 w-12 h-12 rounded-full bg-black/60 hover:bg-[#ff6b00] border border-white/10 hover:border-[#ff6b00] flex items-center justify-center text-white transition-all duration-200 hover:scale-110 group"
+            className="absolute right-2 z-10 w-12 h-12 rounded-full bg-black/60 hover:bg-[#ff6b00] border border-white/10 hover:border-[#ff6b00] flex items-center justify-center text-white transition-all duration-200 hover:scale-110 group"
             aria-label="Sljedeća slika"
           >
             <svg className="w-5 h-5 transition-transform group-hover:translate-x-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -126,13 +145,13 @@ export default function ImageLightbox({ images, initialIndex = 0, onClose }: Ima
       {/* Thumbnail strip */}
       {images.length > 1 && (
         <div
-          className="absolute bottom-6 left-1/2 -translate-x-1/2 z-10 flex gap-2 px-4 py-2 bg-black/60 rounded-2xl border border-white/10 backdrop-blur-sm"
+          className="absolute max-w-[96vw] overflow-x-auto bottom-4 left-1/2 -translate-x-1/2 z-10 flex gap-2 px-4 py-2 bg-black/60 rounded-2xl border border-white/10 backdrop-blur-sm"
           onClick={(e) => e.stopPropagation()}
         >
           {images.map((img, idx) => (
             <button
               key={idx}
-              onClick={() => { setIsAnimating(true); setCurrent(idx); setTimeout(() => setIsAnimating(false), 300); }}
+              onClick={() => { setZoom(false); setIsAnimating(true); setCurrent(idx); setTimeout(() => setIsAnimating(false), 300); }}
               className={`relative w-12 h-12 rounded-lg overflow-hidden flex-shrink-0 border-2 transition-all ${idx === current ? 'border-[#ff6b00] scale-110' : 'border-transparent opacity-60 hover:opacity-100'}`}
               aria-label={`Slika ${idx + 1}`}
             >
