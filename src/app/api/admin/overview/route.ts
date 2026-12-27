@@ -1,3 +1,4 @@
+import { configured, MODEL, dailyLimit } from '@/lib/sales/deepseek';
 import { sql } from 'drizzle-orm';
 import { db } from '@/db';
 import { requireAdminRole } from '@/lib/auth/adminSession';
@@ -20,7 +21,8 @@ export async function GET(request: Request) {
           r.created_at DESC LIMIT 100`),
       db.execute(sql`SELECT count(*)::int AS pending FROM shop_requests WHERE resolved_at IS NULL`),
     ]);
-    return Response.json({ ...stock.rows[0], ...count.rows[0], requests: list.rows }, {headers: {'Cache-Control':'private, no-store'}});
+    return Response.json({ ...stock.rows[0], ...count.rows[0], requests: list.rows,
+      assistant: {configured:configured(), model:MODEL, dailyLimit} }, {headers: {'Cache-Control':'private, no-store'}});
   } catch {
     return Response.json({error: 'Pregled upita trenutno nije dostupan.'}, {status: 503});
   }

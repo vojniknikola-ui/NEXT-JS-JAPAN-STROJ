@@ -8,8 +8,8 @@ import Input from '@/components/ui/Input';
 import { CONTACT_INFO } from '@/lib/constants';
 import { useToast } from '@/components/ui/ToastProvider';
 
-export default function RequestButton({description = '', partId, stock = false, className = '', primary = false}: {
-  description?: string; partId?: number; stock?: boolean; className?: string; primary?: boolean;
+export default function RequestButton({description = '', partId, stock = false, className = '', primary = false, onSubmitted}: {
+  description?: string; partId?: number; stock?: boolean; className?: string; primary?: boolean; onSubmitted?: () => void;
 }) {
   const [open, setOpen] = useState(false);
   const [details, setDetails] = useState('');
@@ -30,6 +30,7 @@ export default function RequestButton({description = '', partId, stock = false, 
       if (stock && partId) startWatching(partId);
       setOpen(false);
       setContact('');
+      onSubmitted?.();
       toast.success('Upit je zaprimljen', stock ? 'Javit ćemo se kada dio stigne.' : 'Odgovor ćete dobiti na uneseni kontakt.');
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Pokušajte ponovo.');

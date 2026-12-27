@@ -92,3 +92,6 @@ export const XIcon: React.FC<{ className?: string }> = ({ className }) => (
 export const PhoneIcon = createStrokeIcon(<path strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.85" d="M6.8 3H4.5A1.5 1.5 0 0 0 3 4.6C3.6 13.5 10.5 20.4 19.4 21a1.5 1.5 0 0 0 1.6-1.5v-2.4a1.6 1.6 0 0 0-1-1.5l-3.4-1.4a1.5 1.5 0 0 0-1.6.3l-1.4 1.4a15 15 0 0 1-5.5-5.5L9.5 9a1.5 1.5 0 0 0 .3-1.6L8.4 4a1.7 1.7 0 0 0-1.6-1Z" />);
 
 export const ArrowRightIcon = createStrokeIcon(<path strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.85" d="M4 12h16m-7-7 7 7-7 7" />);
+
+export const ChatIcon = createStrokeIcon(<path strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.9"
+  d="M5 3.5h14a2.5 2.5 0 0 1 2.5 2.5v9a2.5 2.5 0 0 1-2.5 2.5h-8l-6 4v-4A2.5 2.5 0 0 1 2.5 15V6A2.5 2.5 0 0 1 5 3.5ZM7 9h10M7 13h6"/>);

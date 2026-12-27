@@ -1,10 +1,10 @@
 'use client';
 
-import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
+import { createContext, createElement, useContext, type ReactNode, useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { available, totalPrice, orderable } from '@/lib/pricing';
 import { SparePart, CartItem } from '@/types';
 
-export function useCart() {
+function useCartState() {
   const [cartItems, setCartItems] = useState<CartItem[]>([]);
   const [isLoaded, setIsLoaded] = useState(false);
   const lastSyncedCartRef = useRef<string>(JSON.stringify([]));
@@ -139,7 +139,8 @@ export function useCart() {
     };
   }, [cartItems, isLoaded]);
 
-  const addToCart = useCallback((sparePart: SparePart) => {
+  const addToCart = useCallback((sparePart: SparePart, quantity = 1) => {
+    if (!Number.isSafeInteger(quantity) || quantity < 1 || quantity > available(sparePart)) return;
     if (!available(sparePart) || !orderable(sparePart)) return;
     setCartItems(prevItems => {
       const existingItem = prevItems.find(item => item.part.id === sparePart.id);
@@ -147,12 +148,12 @@ export function useCart() {
         // Increase quantity if item already exists
         return prevItems.map(item =>
           item.part.id === sparePart.id
-            ? { part: sparePart, quantity: Math.min(item.quantity + 1, available(sparePart)) }
+            ? { part: sparePart, quantity: Math.min(item.quantity + quantity, available(sparePart)) }
             : item
         );
       } else {
         // Add new item
-        return [...prevItems, { part: sparePart, quantity: 1 }];
+        return [...prevItems, { part: sparePart, quantity }];
       }
     });
   }, []);
@@ -203,4 +204,17 @@ export function useCart() {
     clearCart,
     isLoaded,
   };
+}
+
+const CartContext = createContext<ReturnType<typeof useCartState> | null>(null);
+
+export function CartProvider({ children }: { children: ReactNode }) {
+  const value = useCartState();
+  return createElement(CartContext.Provider, { value }, children);
+}
+
+export function useCart() {
+  const cart = useContext(CartContext);
+  if (!cart) throw new Error('CartProvider is missing');
+  return cart;
 }

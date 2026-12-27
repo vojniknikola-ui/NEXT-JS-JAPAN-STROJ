@@ -8,7 +8,7 @@ type Lead = {
   id: number; kind: 'stock' | 'quote'; contact: string; details: string;
   created_at: string; resolved_at: string | null; stock: number | null;
 };
-type OverviewData = {total: number; empty: number; low: number; normal: number; pending: number; requests: Lead[]};
+type OverviewData = {total: number; empty: number; low: number; normal: number; pending: number; requests: Lead[]; assistant?: {configured:boolean;model:string;dailyLimit:number}};
 
 export default function Overview({canEdit, updating}: {canEdit: boolean; updating: boolean}) {
   const toast = useToast();
@@ -58,6 +58,12 @@ export default function Overview({canEdit, updating}: {canEdit: boolean; updatin
         style={{width:`${100*n/(data.total || 1)}%`}} />)}
     </div>
     <p className="mt-2 text-xs text-neutral-300">Stanje iznad 3 komada · {data.normal} artikala</p>
+    {data.assistant && <p className="mt-4 rounded-lg border border-white/10 bg-shell p-3 text-sm text-neutral-300">
+      <strong className="mr-2 text-white">Prodajni agent</strong>
+      {data.assistant.configured && data.assistant.dailyLimit > 0
+        ? `OpenRouter ključ postavljen · ${data.assistant.model} · do ${data.assistant.dailyLimit} poziva dnevno`
+        : 'Vođena pretraga · provjerite OPENROUTER_API_KEY i dnevni limit na Vercelu'}
+    </p>}
     <details className="mt-4 border-t border-white/10">
       <summary className="cursor-pointer pt-4 font-semibold text-orange-300">Ponude i obavijesti o zalihama ({data.pending})</summary>
       <div className="mt-3 flex flex-wrap items-center justify-between gap-3">

@@ -3,6 +3,7 @@ import '@fontsource-variable/inter/wght.css';
 import '@fontsource/barlow-condensed/latin-700.css';
 import '@fontsource/barlow-condensed/latin-ext-700.css';
 import './globals.css';
+import Storefront from '@/components/sales/Storefront';
 import ErrorBoundary from '@/components/ErrorBoundary';
 import { ToastProvider } from '@/components/ui/ToastProvider';
 
@@ -21,7 +22,7 @@ export default function RootLayout({
       <body>
         <ToastProvider>
           <ErrorBoundary>
-            {children}
+            <Storefront>{children}</Storefront>
           </ErrorBoundary>
         </ToastProvider>
       </body>

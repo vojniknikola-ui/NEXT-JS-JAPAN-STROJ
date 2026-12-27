@@ -1,3 +1,5 @@
+import { Fragment } from 'react';
+import { SalesButton } from '@/components/sales/Storefront';
 import StockWatch from '@/components/shop/StockWatch';
 import Link from 'next/link';
 import type { Page } from '@/types';
@@ -65,19 +67,22 @@ export default function Header({ activePage, setActivePage, cartItemCount }: Hea
         </div>
       </header>
       <StockWatch />
-      <nav aria-label="Mobilna navigacija" className="safe-nav-padding fixed inset-x-0 bottom-0 z-[55] grid grid-cols-4 border-t border-white/15 bg-[#121416] px-1 text-white shadow-[0_-6px_24px_#0003] lg:hidden">
+      <nav aria-label="Mobilna navigacija" className="safe-nav-padding fixed inset-x-0 bottom-0 z-[55] grid grid-cols-5 border-t border-white/15 bg-[#121416] px-1 text-white shadow-[0_-6px_24px_#0003] lg:hidden">
         {mobileLinks.map(({ id, label, href, icon: Icon }) => (
-          <Link key={id} href={href} data-testid={`nav-${id}-mobile`}
-            aria-current={current === id ? 'page' : undefined}
-            className="relative flex min-h-[58px] flex-col items-center justify-center gap-1 border-t-2 border-transparent pt-1 text-[11px] font-semibold text-neutral-300 active:bg-white/5 aria-[current=page]:border-brand aria-[current=page]:text-brand">
-            <Icon className="size-[21px]" aria-hidden />
-            {id === 'catalog' ? 'Dijelovi' : label}
-            {id === 'cart' && cartItemCount > 0 && (
-              <span className="absolute left-[56%] top-0 min-w-5 rounded-full border-2 border-[#121416] bg-brand px-1 text-center text-[10px] font-bold text-black">
-                {cartItemCount > 99 ? '99+' : cartItemCount}
-              </span>
-            )}
-          </Link>
+          <Fragment key={id}>
+            {id === 'contact' && <SalesButton mobile />}
+            <Link href={href} data-testid={`nav-${id}-mobile`}
+              aria-current={current === id ? 'page' : undefined}
+              className="relative flex min-h-[58px] flex-col items-center justify-center gap-1 border-t-2 border-transparent pt-1 text-[11px] font-semibold text-neutral-300 active:bg-white/5 aria-[current=page]:border-brand aria-[current=page]:text-brand">
+              <Icon className="size-[21px]" aria-hidden />
+              {id === 'catalog' ? 'Dijelovi' : label}
+              {id === 'cart' && cartItemCount > 0 && (
+                <span className="absolute left-[56%] top-0 min-w-5 rounded-full border-2 border-[#121416] bg-brand px-1 text-center text-[10px] font-bold text-black">
+                  {cartItemCount > 99 ? '99+' : cartItemCount}
+                </span>
+              )}
+            </Link>
+          </Fragment>
         ))}
       </nav>
     </>

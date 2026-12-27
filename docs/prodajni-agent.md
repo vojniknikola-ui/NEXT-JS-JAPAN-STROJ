@@ -1,0 +1,38 @@
+# JapanStroj prodajni agent
+
+## Plan razgovora
+
+1. Kupac otvara **Prodaja** na telefonu ili **Pitajte za dio** na računaru. Može početi opisom, odabrati sačuvani stroj ili tražiti provjeru otvorenog artikla.
+2. Agent utvrđuje šta kupac traži. Kod upita „Treba mi filter” prvo pita za vrstu, zatim za model stroja ili motora. Ako kupac navede kataloški broj, agent direktno provjerava oznaku.
+3. Server vraća do tri aktivna artikla. Kartica prikazuje podatke iz kataloga, fotografiju ako postoji, oznaku, raspoloživu količinu i cijenu s PDV-om nakon popusta. Podudaranje modela nije garancija ugradnje. Kod sumnje kupca se upućuje na provjeru s prodajom.
+4. Kupac bira dio i količinu. Klik na **Dodaj u košaricu** ponovo provjerava cijenu, identitet dijela i ukupnu traženu zalihu, uključujući postojeće komade. Kod promjene cijene potrebna je nova potvrda. U košarici kupac može izraditi predračun ili nastaviti naručivanje putem WhatsAppa ili Vibera.
+5. Kada postoji dodatna ponuda za istu marku i model, kupac nakon dodavanja može provjeriti do dva povezana artikla. Svaki odabir je dobrovoljan.
+6. Bez podudaranja, cijene ili dovoljne zalihe kupac može poslati upit. Ako dio nije na stanju, može tražiti obavijest. Tek potvrda zasebnog obrasca šalje podatke prodajnom timu u pregled upita. Odgovor kupcu daje prodajni tim.
+
+## Aktivacija
+
+- U postavkama projekta na Vercelu postaviti tajnu `OPENROUTER_API_KEY` za željeno okruženje. Preporuka je prvo provjeriti Preview sa zasebnom testnom bazom, pa postaviti ključ i za Production prije objave. Nakon promjene varijabli pokrenuti novi deployment.
+- Server koristi `deepseek/deepseek-v4.1-flash` putem OpenRoutera. Ključ se čita samo na serveru. Nema prefiksa `NEXT_PUBLIC_`. Nikada ga ne unositi u razgovor ili repozitorij.
+- Potrebna je postojeća PostgreSQL veza `DATABASE_URL` sa pristupom katalogu i upitima. Za prvi AI zahtjev aplikacija pokušava kreirati tabelu `shop_ai_usage`. Ako aplikacijski korisnik nema pravo kreiranja tabela, administrator može unaprijed izvršiti sljedeću naredbu i dodijeliti aplikaciji prava čitanja, unosa i izmjene brojača.
+
+```sql
+CREATE TABLE IF NOT EXISTS shop_ai_usage (
+  day date PRIMARY KEY,
+  attempts integer NOT NULL
+);
+```
+
+- `SALES_AI_DAILY_LIMIT` je izborni broj pokušaja po UTC danu i bazi. Podrazumijevano je 300. Vrijednost 0 isključuje AI pozive. Brojač je zajednički ako Preview i Production koriste istu bazu. To je ograničenje broja pokušaja, a novčani limit se može postaviti za ključ kod OpenRoutera.
+- Chat koristi dodatno lokalno ograničenje od 18 poruka u minuti po IP adresi i instanci servera. Bez ključa, nakon isteka 5,5 sekundi na pozivu modela, kod greške ili iscrpljenog limita aktivira se vođena pretraga. Ako katalog nije dostupan, agent javlja da provjera nije uspjela.
+
+## Podaci i kontrola
+
+`POST /api/sales` prima poruku do 500 znakova i ograničen skup podataka iz prethodnog koraka. OpenRouter dobija poruku i sažetak potreba kupca. Uobičajeni telefonski brojevi, email adrese i pristupni ključevi filtriraju se prije poziva modela. Filter ne prepoznaje sve moguće lične podatke. Kontakt kupca pripada posebnom obrascu za ponudu. Aplikacija ne zapisuje transkript u bazu. Prozor čuva najviše 24 koraka u memoriji do novog razgovora ili osvježenja stranice.
+
+DeepSeek bira namjeru, nove podatke za pretragu i vrstu pitanja. Server provjerava format odgovora, postavlja pitanje iz prodajnog scenarija i računa iznose. Model nema pristup bazi, ne određuje cijene i ne može samostalno kreirati narudžbu, poslati poruku ili izmijeniti košaricu.
+
+## Provjera prije objave
+
+- Administrativni pregled prikazuje da li je ključ postavljen. To potvrđuje prisustvo postavke. Za provjeru poziva napisati „Trebam dva filtera ulja za Kubotu D1105”. Nakon uspješnog odgovora modela u zaglavlju razgovora piše **AI savjetnik · DeepSeek**. U rezervnom režimu piše **Vođena pretraga**.
+- S poznatim kataloškim brojem provjeriti iznos na kartici, u košarici i u predračunu. Isprobati i artikl bez zalihe te upit s kontrolnim kontaktom u testnom okruženju.
+- Za ponovljivu provjeru koristiti `npm run build`, `npx tsc --noEmit` i `npx playwright test tests/sales.spec.ts --project=chromium`. Testovi koriste kontrolisane podatke i ne troše OpenRouter kredit.
