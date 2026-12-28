@@ -3,6 +3,7 @@
 import React, { useState, useEffect, useMemo, useCallback, useRef, useDeferredValue } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { useBrands } from '@/lib/hooks/useBrands';
+import { uniqueBrands } from '@/lib/machines/directory';
 import ShopTools from '@/components/shop/ShopTools';
 import { AskSales } from '@/components/sales/Storefront';
 import RequestButton from '@/components/shop/RequestButton';
@@ -205,11 +206,7 @@ function Catalog() {
 
   const brandsFromCatalog = useBrands();
   const availableBrands = useMemo(() => {
-    const brands = new Set([...brandsFromCatalog, ...selectedBrands]);
-    partsData.forEach(part => {
-      if (part.brand) brands.add(part.brand);
-    });
-    return Array.from(brands).sort();
+    return uniqueBrands([...brandsFromCatalog, ...selectedBrands, ...partsData.map(part => part.brand || '')]);
   }, [partsData, selectedBrands, brandsFromCatalog]);
 
   const handleAddToCart = useCallback((part: PartData) => {

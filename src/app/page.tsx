@@ -12,6 +12,7 @@ import { unitPrice } from '@/lib/pricing';
 import { useSuggestions } from '@/components/catalog/Suggestions';
 import ShopTools from '@/components/shop/ShopTools';
 import { useBrands } from '@/lib/hooks/useBrands';
+import { uniqueBrands } from '@/lib/machines/directory';
 import Button from '@/components/ui/Button';
 import { ArrowRightIcon, SearchIcon, WhatsAppIcon } from '@/lib/icons';
 import { CONTACT_INFO } from '@/lib/constants';
@@ -42,7 +43,7 @@ export default function Home() {
   const { cartItemCount } = useCart();
   const [parts, setParts] = useState<PartData[]>([]);
   const allBrands = useBrands();
-  const brands = allBrands.length ? allBrands.slice(0, 4) : Array.from(new Set(parts.map(part => part.brand?.trim()).filter((brand): brand is string => !!brand))).slice(0, 4);
+  const brands = allBrands.length ? allBrands.slice(0, 4) : uniqueBrands(parts.map(part => part.brand || '')).slice(0, 4);
   const [viewed, setViewed] = useState<ViewedPart[]>([]);
   const [loading, setLoading] = useState(true);
   const [failed, setFailed] = useState(false);

@@ -1,4 +1,4 @@
-import { exactMachine } from '@/lib/machines/directory';
+import { brandKeys, exactMachine } from '@/lib/machines/directory';
 import { machineCondition } from '@/lib/machines/condition';
 import { origin } from '@/lib/parts/origin';
 import { db } from "@/db";
@@ -291,15 +291,13 @@ export async function GET(req: Request) {
         .split(",")
         .map((entry) => entry.trim())
         .filter(Boolean);
-      if (status === 'active' && brands.length) {
-        const exactBrands = or(...brands.map(entry => sql`trim(${parts.brand}) = ${entry}`));
-        if (exactBrands) where.push(exactBrands);
-      } else if (brands.length === 1) {
-        where.push(ilike(parts.brand, `%${brands[0]}%`));
-      } else if (brands.length > 1) {
-        const brandFilter = or(...brands.map((entry) => ilike(parts.brand, `%${entry}%`)));
-        if (brandFilter) where.push(brandFilter);
-      }
+      // A make matches all of its spellings (MITSUBISHI, Mitshubishi, CAT ...).
+      const brandKey = sql`regexp_replace(lower(COALESCE(${parts.brand}, '')), '[^a-z0-9]+', '', 'g')`;
+      const sameMake = [...new Set(brands.flatMap(brandKeys))].map(key => sql`${brandKey} = ${key}`);
+      const brandFilter = status === 'active'
+        ? or(...sameMake)
+        : or(...sameMake, ...brands.map((entry) => ilike(parts.brand, `%${entry}%`)));
+      if (brands.length && brandFilter) where.push(brandFilter);
     }
 
     if (delivery) {

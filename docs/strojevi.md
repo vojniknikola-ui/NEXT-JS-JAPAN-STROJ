@@ -41,3 +41,7 @@ U **Moji strojevi** odaberite model stroja i po potrebi motor s njegove identifi
 | **Ukupno** | **416** | **172** | |
 
 Kod pretrage je podržana i oznaka CAT za Caterpillar, kao i Doosan za Develon. Varijante modela s različitim završecima prikazane su zasebno.
+
+## Ispravka naziva marki
+
+Lista brendova i filter spajaju različite zapise iste marke (npr. `MITSUBISHI`, `Mitshubishi` → `Mitsubishi`, `CAT` → `Caterpillar`). Za trajnu ispravku u bazi pokrenite `npx dotenv -e .env.local -- tsx scripts/normalize-brands.ts` (samo pregled), pa isto s `--apply`. Mijenja se samo polje marke; artikli, zalihe, cijene i slike ostaju.

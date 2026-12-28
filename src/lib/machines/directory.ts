@@ -38,11 +38,27 @@ export const machineKey = (value:string) => value.toLowerCase().normalize('NFD')
 const aliases: Record<string,string[]> = {
   Kubota:['Cubota','Kubotu','Cubotu'], Caterpillar:['CAT'], Develon:['Doosan'],
   Yanmar:['Yanmaru','Janmar'], 'Wacker Neuson':['Wacker','Neuson'],
+  Mitsubishi:['Mitshubishi','Mitsubisi','Mitsubushi','Mitsubischi','Mitsibishi'],
 };
 export const names = (brand:string) => [brand,...(Object.hasOwn(aliases,brand) ? aliases[brand] : [])];
 const brands = [...new Set(directory.map(m => m.brand))];
 const brandMap = new Map(brands.flatMap(brand => names(brand).map(v => [machineKey(v),brand] as const)));
 export const canonicalBrand = (brand:string) => brandMap.get(machineKey(brand)) ?? brand.trim();
+// Every spelling that belongs to the same make, as compact keys for exact matching.
+export const brandKeys = (brand:string) => [...new Set(names(canonicalBrand(brand)).map(machineKey).filter(Boolean))];
+const shouting = (value:string) => /[A-Z]/.test(value) && value === value.toUpperCase();
+// One entry per make: known makes use their directory name, other spellings merge by key.
+export function uniqueBrands(values:string[]) {
+  const byKey = new Map<string,string>();
+  for (const value of values) {
+    if (typeof value !== 'string') continue;
+    const brand = canonicalBrand(value).replace(/\s+/g,' ');
+    const key = machineKey(brand);
+    const current = byKey.get(key);
+    if (key && (!current || (shouting(current) && !shouting(brand)))) byKey.set(key,brand);
+  }
+  return [...byKey.values()].sort((a,b) => a.localeCompare(b,'bs'));
+}
 export const label = (m:CatalogModel) => m.brand+' '+m.model;
 const index = new Map(directory.flatMap(m => names(m.brand).map(b => [machineKey(b+m.model),m] as const)));
 export const exactMachine = (query:string) => index.get(machineKey(query));
