@@ -212,7 +212,8 @@ export default function ProductDetailPage() {
 
   useEffect(() => {
     if (!product) return;
-    const title = `${[product.name, product.brand, product.model].filter(Boolean).join(' ')} | JapanStroj`;
+    // document.title reads back with whitespace collapsed. Collapse it here too, or apply() never settles.
+    const title = `${[product.name, product.brand, product.model].filter(Boolean).join(' ')} | JapanStroj`.replace(/\s+/g, ' ').trim();
     const apply = () => { if (document.title !== title) document.title = title; };
     apply();
     // The route metadata can stream in after the part has loaded and overwrite the title.

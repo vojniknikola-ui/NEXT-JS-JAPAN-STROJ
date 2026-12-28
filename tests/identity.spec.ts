@@ -1,7 +1,7 @@
 import { test, expect } from '@playwright/test';
 
 const part = {
-  id: 7, title: 'Klip motora', brand: 'Mitsubishi', sku: 'JS-7', model: 'S4S', catalogNumber: '32A17-00100',
+  id: 7, title: 'Klip  motora', brand: 'Mitsubishi ', sku: 'JS-7', model: 'S4S', catalogNumber: '32A17-00100',
   price: '100.00', priceWithVAT: '117.00', priceWithoutVAT: '100.00', currency: 'BAM', stock: 3,
   delivery: 'available', imageUrl: null, spec1: 'Prečnik: 94 mm', spec2: 'STD',
 };
@@ -28,6 +28,16 @@ test('product names the tab, reads labelled specs and keeps related parts inside
   await page.setViewportSize({ width: 375, height: 812 });
   await page.goto('/product/7');
   await expect(page).toHaveTitle('Klip motora Mitsubishi S4S | JapanStroj');
+  // Any later change in <head> must not send the title into an endless rewrite.
+  const writes = await page.evaluate(async () => {
+    let count = 0;
+    const observer = new MutationObserver(() => { count++; });
+    observer.observe(document.head, { childList: true, subtree: true });
+    document.head.append(document.createElement('meta'));
+    await new Promise(resolve => setTimeout(resolve, 300));
+    return count;
+  });
+  expect(writes).toBeLessThan(5);
   await expect(page.getByRole('listitem').filter({ hasText: 'Prečnik' })).toContainText('94 mm');
   await expect(page.getByText('Isti model')).toHaveCount(3);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);
