@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import type { SparePart } from '@/types';
 import { contactField, topics, type Topic, type Transcript } from '@/lib/sales/contact';
-import type { State } from '@/lib/sales/dialogue';
+import { describe, type State } from '@/lib/sales/dialogue';
 import { unitCents } from '@/lib/pricing';
 import { startWatching } from '@/components/shop/StockWatch';
 import Button from '@/components/ui/Button';
@@ -21,9 +21,10 @@ export default function ContactForm({draft,transcript,close,submitted}:{
   const {kind,item,state} = draft;
   const quantity = draft.quantity ?? state.quantity ?? 1;
   const part = item ? [item.name,item.catalogNumber].filter(Boolean).join(' · ') :
-    [state.part,state.detail,state.code].filter(Boolean).join(' ');
+    [state.part,state.detail,state.code || state.miss].filter(Boolean).join(' ');
+  const description = item ? '' : describe(state);
   const machine = [state.brand || item?.brand,state.model || item?.model].filter(Boolean).join(' ');
-  const summary = [part,machine,(draft.quantity || state.quantity) && `${quantity} kom.`,draft.message].filter(Boolean).join('\n');
+  const summary = [part,machine,(draft.quantity || state.quantity) && `${quantity} kom.`,description,draft.message].filter(Boolean).join('\n');
   const [error,setError] = useState('');
   const [busy,setBusy] = useState(false);
 
@@ -65,14 +66,14 @@ export default function ContactForm({draft,transcript,close,submitted}:{
       </> : kind==='sourcing' ? <>
         <p className="text-neutral-300">Provjerit ćemo dobavljivost, cijenu i rok isporuke. Unesite ono što znate o dijelu.</p>
         <label className="block space-y-1.5 font-semibold"><span>Dio ili kataloški broj</span>
-          <Input name="part" required maxLength={300} defaultValue={part || draft.message?.slice(0,300)} placeholder="Npr. pumpa vode ili OEM broj" /></label>
+          <Input name="part" required maxLength={300} defaultValue={part || (draft.message || state.look || state.place)?.slice(0,300)} placeholder="Npr. pumpa vode ili OEM broj" /></label>
         <label className="block space-y-1.5 font-semibold"><span>Marka, model stroja ili motor</span>
           <Input name="machine" required maxLength={180} defaultValue={machine} placeholder="Npr. Kubota D1105" /></label>
         <div className="flex items-end gap-3">
           <label className="block w-24 shrink-0 space-y-1.5 font-semibold"><span>Količina</span>
             <Input name="quantity" required type="number" min={1} max={9999} defaultValue={quantity}/></label>
           <label className="block min-w-0 flex-1 space-y-1.5 font-semibold"><span>Napomena (opcionalno)</span>
-            <Input name="notes" maxLength={350} placeholder="Serijski broj, rok…" /></label>
+            <Input name="notes" maxLength={350} defaultValue={description.slice(0,350)} placeholder="Serijski broj, rok…" /></label>
         </div>
       </> : <label className="block font-semibold">Dio, kataloški broj ili model stroja
         <textarea name="details" minLength={2} required maxLength={600} rows={3} defaultValue={(summary || (draft.contact ? 'Molim da me prodaja kontaktira.' : '')).slice(0,600)}

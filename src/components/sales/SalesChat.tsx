@@ -172,7 +172,8 @@ export default function SalesChat({open,close,entry}: {open:boolean;close:()=>vo
     return records.slice(-24);
   }
   const prompts = turns.length ? last?.result?.suggestions ?? [] : examples;
-  const showSaved = !turns.length || ['model','engine','code'].includes(last?.result?.state.awaiting || '');
+  const current = last?.result?.state;
+  const showSaved = !turns.length || ['model','engine'].includes(current?.awaiting || '') || (current?.awaiting==='code' && !current.model);
   const start = entry && entry !== used ? entry : undefined;
   const selectMachine = ({brand,model}:CatalogModel) => void send(label({brand,model}),{machine:{brand,model}});
   const contextual = start?.product || start?.query;
