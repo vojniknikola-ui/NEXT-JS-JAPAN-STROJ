@@ -18,6 +18,15 @@ const aliases: Record<string,string[]> = {
   pumpa:['pump'], vodena:['voden','vode'], hidraulicna:['hidraul'],
 };
 
+export async function findByNumbers(numbers: string[]) {
+  const codes = [...new Set(numbers.map(compact))].filter(code => code.length >= 4 && /\d/.test(code)).slice(0,15);
+  if (!codes.length) return [];
+  const rows = await db.select(saleColumns).from(parts).where(and(
+    eq(parts.isActive,true), isNull(parts.deletedAt), or(...codes.map(exact))
+  )).orderBy(desc(sql`${parts.stock} > 0`), desc(parts.id)).limit(3);
+  return rows.map(asSparePart);
+}
+
 export async function findProducts(state: State) {
   const conditions: (SQL | undefined)[] = [];
   if (state.selected) conditions.push(eq(parts.id, state.selected));
