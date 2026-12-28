@@ -22,7 +22,7 @@ export default function ContactForm({draft,transcript,close,submitted}:{
   const quantity = draft.quantity ?? state.quantity ?? 1;
   const part = pick ? [pick.name,pick.brand,pick.number].filter(Boolean).join(' ') : item ? [item.name,item.catalogNumber].filter(Boolean).join(' · ') :
     [state.part,state.detail,state.code || state.miss].filter(Boolean).join(' ');
-  const description = item ? '' : describe(state);
+  const description = item ? '' : [pick && pick.fit!=='confirmed' && 'Provjeriti odgovara li modelu',describe(state)].filter(Boolean).join('; ');
   const machine = [state.brand || item?.brand,state.model || item?.model].filter(Boolean).join(' ');
   const summary = [part,machine,(draft.quantity || state.quantity) && `${quantity} kom.`,description,draft.message].filter(Boolean).join('\n');
   const [error,setError] = useState('');

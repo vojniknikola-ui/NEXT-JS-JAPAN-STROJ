@@ -187,7 +187,7 @@ export default function SalesChat({open,close,entry}: {open:boolean;close:()=>vo
         orderable(part) ? `${unitPrice(part).toFixed(2)} BAM` : 'Cijena na upit',
         `${available(part)} kom. na stanju`,
       ].filter(Boolean).join(' · ').slice(0,320)).concat(t.result.picks?.map(p =>
-        `Preporuka s interneta: ${[p.name,p.brand,p.number].filter(Boolean).join(' ')}`.slice(0,320)) ?? []).slice(0,3) ?? [],
+        `Preporuka s interneta: ${[p.name,p.brand,p.number].filter(Boolean).join(' ')} · ${p.fit==='confirmed' ? 'izvor navodi model' : p.fit==='disputed' ? 'izvori se ne slažu, provjeriti model' : 'model nije potvrđen, provjeriti'}`.slice(0,320)) ?? []).slice(0,3) ?? [],
     }));
     if (draft.contact) records.push({customer:draft.message || 'Ostavljen kontakt za odgovor.',
       assistant:'Otvoren obrazac za prodaju.',products:[]});
