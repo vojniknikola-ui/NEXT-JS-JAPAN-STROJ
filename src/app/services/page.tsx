@@ -81,7 +81,7 @@ export default function ServicesPage() {
                 </ul>
                 <a href={whatsapp(`Pozdrav, zanima me ponuda za uslugu: ${title}.`)} target="_blank" rel="noopener noreferrer"
                   aria-label={`Zatraži ponudu: ${title}`} className="action action-outline mt-auto w-full">
-                  <WhatsAppIcon aria-hidden className="size-[18px] text-brand" /> Zatraži ponudu
+                  <WhatsAppIcon className="size-6" /> Zatraži ponudu
                 </a>
               </article>
             ))}

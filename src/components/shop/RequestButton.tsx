@@ -6,6 +6,7 @@ import Modal from '@/components/ui/Modal';
 import Button from '@/components/ui/Button';
 import Input from '@/components/ui/Input';
 import { CONTACT_INFO } from '@/lib/constants';
+import { WhatsAppIcon } from '@/lib/icons';
 import { useToast } from '@/components/ui/ToastProvider';
 
 export default function RequestButton({description = '', partId, stock = false, className = '', primary = false, onSubmitted}: {
@@ -56,7 +57,7 @@ export default function RequestButton({description = '', partId, stock = false, 
         {error && <p role="alert" className="text-red-300">{error}</p>}
         <Button type="submit" disabled={pending} className="w-full">{pending ? 'Slanje…' : 'Pošalji upit'}</Button>
         <a className="action action-outline w-full" target="_blank" rel="noopener noreferrer"
-          href={`https://wa.me/${CONTACT_INFO.phoneClean}?text=${encodeURIComponent(label + ' — ' + details)}`}>Pošalji putem WhatsAppa</a>
+          href={`https://wa.me/${CONTACT_INFO.phoneClean}?text=${encodeURIComponent(label + ' — ' + details)}`}><WhatsAppIcon className="size-6" /> Pošalji putem WhatsAppa</a>
       </form>
     </Modal>}
   </>;

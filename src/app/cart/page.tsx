@@ -244,7 +244,7 @@ export default function CartPage() {
                         </>
                       ) : (
                         <>
-                          <WhatsAppIcon className="w-4 h-4 sm:w-5 sm:h-5 relative z-10" />
+                          <WhatsAppIcon className="size-6" />
                           <span className="text-sm">Naruči putem WhatsAppa</span>
                         </>
                       )}
@@ -254,7 +254,7 @@ export default function CartPage() {
                       disabled={isOrdering || blocked}
                       className="action action-outline"
                     >
-                      <ViberIcon className="w-4 h-4 sm:w-5 sm:h-5" />
+                      <ViberIcon className="size-6" />
                       <span className="text-sm">Naruči putem Vibera</span>
                     </button>
                   </div>

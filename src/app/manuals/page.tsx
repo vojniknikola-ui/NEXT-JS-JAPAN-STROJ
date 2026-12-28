@@ -133,7 +133,7 @@ export default function ManualsPage() {
               <p className="mb-5 mt-2 text-sm leading-relaxed text-neutral-300">{manual.description}</p>
               <a href={request(manual.title)} target="_blank" rel="noopener noreferrer" aria-label={`Zatraži: ${manual.title}`}
                 className="action action-outline mt-auto w-full">
-                <WhatsAppIcon aria-hidden className="size-[18px] text-brand" /> Zatraži priručnik
+                <WhatsAppIcon className="size-6" /> Zatraži priručnik
               </a>
             </article>
           ))}
@@ -146,7 +146,7 @@ export default function ManualsPage() {
           </div>
           <div className="flex shrink-0 flex-wrap gap-3">
             <a href={request('dokumentacija za stroj')} target="_blank" rel="noopener noreferrer" className="action action-primary flex-auto">
-              <WhatsAppIcon aria-hidden className="size-[18px]" /> WhatsApp
+              <WhatsAppIcon className="size-6" /> WhatsApp
             </a>
             <Link href="/contact" className="action action-outline flex-auto">Kontakt</Link>
           </div>

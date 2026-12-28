@@ -83,14 +83,14 @@ export default function ContactPage() {
                   rel="noopener noreferrer"
                   className="action action-primary"
                 >
-                  <WhatsAppIcon className="h-5 w-5" />
+                  <WhatsAppIcon className="size-6" />
                   WhatsApp
                 </a>
                 <a
                   href={`viber://chat?number=%2B${CONTACT_INFO.phoneClean}&text=${orderMessage}`}
                   className="action action-outline"
                 >
-                  <ViberIcon className="h-5 w-5" />
+                  <ViberIcon className="size-6" />
                   Viber
                 </a>
               </div>

@@ -183,7 +183,7 @@ export default function Home() {
             </div>
             <div className="flex shrink-0 flex-wrap gap-3">
               <a href={`https://wa.me/${CONTACT_INFO.phoneClean}`} target="_blank" rel="noopener noreferrer" className="action action-primary flex-auto">
-                <WhatsAppIcon className="size-[18px]" /> WhatsApp
+                <WhatsAppIcon className="size-6" /> WhatsApp
               </a>
               <Link href="/contact" className="action action-outline flex-auto">Kontakt</Link>
             </div>
