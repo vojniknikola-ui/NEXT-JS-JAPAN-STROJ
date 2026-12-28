@@ -65,7 +65,7 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
   return (
     <ToastContext.Provider value={value}>
       {children}
-      <div className="pointer-events-none fixed right-3 top-3 z-[120] flex w-full max-w-sm flex-col gap-2 sm:right-4 sm:top-4">
+      <div className="pointer-events-none fixed right-3 top-3 z-[120] flex w-[calc(100%-1.5rem)] max-w-sm flex-col gap-2 sm:right-4 sm:top-4">
         {toasts.map((toast) => (
           <div
             key={toast.id}
@@ -74,14 +74,14 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
             role="status"
             aria-live="polite"
           >
-            <div className="flex items-start justify-between gap-3">
+            <div className="flex items-start justify-between gap-3 [overflow-wrap:anywhere]">
               <div>
                 <p className="text-sm font-semibold">{toast.title}</p>
                 {toast.description && <p className="mt-1 text-xs opacity-90">{toast.description}</p>}
               </div>
               <button
                 onClick={() => removeToast(toast.id)}
-                className="rounded-md px-1 text-base leading-none opacity-80 transition hover:opacity-100"
+                className="-m-2 grid size-10 shrink-0 place-items-center rounded-md text-xl hover:bg-white/10"
                 aria-label="Zatvori obavještenje"
               >
                 ×

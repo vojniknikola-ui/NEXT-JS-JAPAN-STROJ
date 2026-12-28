@@ -1,14 +1,16 @@
 'use client';
 
 import React, { useState } from 'react';
-import Image from 'next/image';
+import RequestButton from '@/components/shop/RequestButton';
+import PartImage from '@/components/catalog/PartImage';
 import { useRouter } from 'next/navigation';
 import Header from '@/components/Header';
 import Footer from '@/components/Footer';
 import ProformaInvoiceModal from '@/components/ProformaInvoiceModal';
 import ConfirmDialog from '@/components/ui/ConfirmDialog';
 import { useToast } from '@/components/ui/ToastProvider';
-import { Page } from '@/types';
+import { available, FREE_SHIPPING, linePrice, orderable, savings, unitPrice } from '@/lib/pricing';
+import { CartItem, Page } from '@/types';
 import { useCart } from '@/lib/hooks/useCart';
 import { CONTACT_INFO } from '@/lib/constants';
 import { MinusIcon, PlusIcon, TrashIcon, ShoppingBagIcon, ArrowLeftIcon, ViberIcon, WhatsAppIcon } from '@/lib/icons';
@@ -17,28 +19,39 @@ export default function CartPage() {
    const router = useRouter();
    const toast = useToast();
    const [activePage, setActivePage] = useState<Page>('cart');
-   const { cartItems, cartItemCount, cartTotal, updateQuantity, removeFromCart, clearCart } = useCart();
+   const { cartItems, cartItemCount, cartTotal, refreshItems, updateQuantity, removeFromCart, clearCart } = useCart();
    const [isOrdering, setIsOrdering] = useState(false);
    const [showClearConfirm, setShowClearConfirm] = useState(false);
    const [showProformaModal, setShowProformaModal] = useState(false);
 
+  const blocked = cartItems.some(({part, quantity}) => quantity > available(part) || !orderable(part));
+  const saved = savings(cartItems);
   const handleOrder = async (channel: 'whatsapp' | 'viber') => {
-    if (cartItems.length === 0) return;
-
+    if (blocked || isOrdering || !cartItems.length) return;
     setIsOrdering(true);
-
-    const orderItems = cartItems.map(item =>
-      `${item.quantity}x ${item.part.name} (${item.part.brand} ${item.part.model}) - ${(item.part.priceWithVAT * item.quantity).toFixed(2)} BAM`
-    ).join('\n');
-
-    const totalMessage = `UKUPNO: ${cartTotal.toFixed(2)} BAM`;
-    const fullMessage = `JapanStroj narudžba\n\n${orderItems}\n\n${totalMessage}\n\nKontaktirajte nas za potvrdu narudžbe.`;
-    const encodedMessage = encodeURIComponent(fullMessage);
-    const whatsappUrl = `https://wa.me/${CONTACT_INFO.phoneClean}?text=${encodedMessage}`;
-    const viberUrl = `viber://chat?number=%2B${CONTACT_INFO.phoneClean}&text=${encodedMessage}`;
-
-    window.open(channel === 'whatsapp' ? whatsappUrl : viberUrl, '_blank');
-    setIsOrdering(false);
+    try {
+      const response = await fetch('/api/checkout', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(cartItems.map(({part, quantity}) => ({part: {id: part.id}, quantity}))),
+      });
+      const data: {cartItems: CartItem[]; cartTotal: number; error?: string} = await response.json();
+      if (!response.ok) throw new Error(data.error || 'Pokušajte ponovo.');
+      if (data.cartTotal !== cartTotal || data.cartItems.some((item, i) => linePrice(item) !== linePrice(cartItems[i]))) {
+        refreshItems(data.cartItems);
+        toast.warning('Cijene su ažurirane', 'Provjerite novi iznos i potvrdite narudžbu.');
+        return;
+      }
+      const lines = data.cartItems.map(item =>
+        `${item.quantity} × ${item.part.name} (${[item.part.brand, item.part.model, item.part.catalogNumber].filter(Boolean).join(' ')}) — ${linePrice(item).toFixed(2)} BAM`
+      );
+      const message = encodeURIComponent(['JapanStroj narudžba', ...lines,
+        `Ukupno ${data.cartTotal.toFixed(2)} BAM`, 'Kontaktirajte me za potvrdu narudžbe.'].join('\n'));
+      window.location.assign(channel === 'whatsapp'
+        ? `https://wa.me/${CONTACT_INFO.phoneClean}?text=${message}`
+        : `viber://chat?number=%2B${CONTACT_INFO.phoneClean}&text=${message}`);
+    } catch (error) {
+      toast.error('Provjerite košaricu', error instanceof Error ? error.message : 'Pokušajte ponovo.');
+    } finally { setIsOrdering(false); }
   };
 
   const confirmClearCart = () => {
@@ -48,62 +61,37 @@ export default function CartPage() {
   };
 
   return (
-    <div className="bg-gradient-to-br from-[#0b0b0b] via-[#0a0a0a] to-[#080808] text-neutral-100 min-h-screen flex flex-col">
+    <div className="bg-shell text-neutral-100 min-h-screen flex flex-col">
       <Header activePage={activePage} setActivePage={setActivePage} cartItemCount={cartItemCount} />
 
-      <main className="flex-grow safe-main-padding lg:pb-0 relative">
-        {/* Background Pattern */}
-        <div className="absolute inset-0 opacity-5">
-          <div className="absolute inset-0 bg-[radial-gradient(circle_at_50%_50%,_rgba(255,107,0,0.1)_0%,_transparent_50%)] animate-pulse"></div>
-        </div>
+      <main className="wrap flex-grow py-7 sm:py-10">
+        <div className="mx-auto max-w-5xl">
+          <div className="mb-6 sm:mb-8">
+            <button onClick={() => router.push('/catalog')} className="action action-outline mb-5 px-3">
+              <ArrowLeftIcon className="size-4 text-brand" /> Nastavi kupovinu
+            </button>
+            <h1 data-testid="cart-title" className="page-title">Košarica</h1>
+          </div>
 
-        <div className="container mx-auto px-3 sm:px-4 py-6 sm:py-8 md:py-10 lg:py-12 relative z-10">
-          <div className="max-w-4xl mx-auto">
-            {/* Header */}
-            <div className="mb-6 sm:mb-8">
-              <button
-                onClick={() => router.push('/catalog')}
-                className="inline-flex items-center gap-1.5 sm:gap-2 text-[#ff6b00] active:text-[#ff7f1a] mb-3 sm:mb-4 transition-colors active:scale-95 touch-manipulation text-sm sm:text-base"
-              >
-                <ArrowLeftIcon className="w-4 h-4 sm:w-5 sm:h-5" />
-                Nastavi kupovinu
-              </button>
-              <h1 data-testid="cart-title" className="text-2xl sm:text-3xl md:text-4xl lg:text-5xl font-bold text-white mb-3 sm:mb-4 bg-gradient-to-r from-white to-neutral-300 bg-clip-text text-transparent">
-                  Košarica
-                </h1>
-              <p className="text-sm sm:text-base text-neutral-400">
-                {cartItems.length === 0
-                  ? 'Trenutno nema artikala u vašoj košarici'
-                  : `${cartItemCount} ${cartItemCount === 1 ? 'artikl' : cartItemCount < 5 ? 'artikla' : 'artikala'} u košarici`
-                }
-              </p>
-            </div>
-
+          <div>
             {cartItems.length === 0 ? (
               /* Empty Cart */
-              <div className="text-center py-12 sm:py-16 md:py-20">
-                <div className="relative">
-                  <div className="w-24 h-24 sm:w-32 sm:h-32 mx-auto mb-4 sm:mb-6 bg-gradient-to-br from-[#ff6b00]/20 to-[#ff6b00]/5 rounded-full flex items-center justify-center animate-pulse">
-                    <ShoppingBagIcon className="w-12 h-12 sm:w-16 sm:h-16 text-[#ff6b00]" />
-                  </div>
-                  <div className="absolute -top-2 -right-2 w-8 h-8 bg-[#ff6b00] rounded-full flex items-center justify-center animate-bounce">
-                    <span className="text-black font-bold text-sm">+</span>
-                  </div>
-                </div>
+              <div className="rounded-xl border border-white/10 bg-panel px-4 py-14 text-center sm:py-20">
+                <ShoppingBagIcon className="mx-auto mb-5 size-14 text-brand" />
                 <h2 className="text-xl sm:text-2xl font-bold text-white mb-3 sm:mb-4">Košarica je prazna</h2>
                 <p className="text-sm sm:text-base text-neutral-400 mb-6 sm:mb-8 max-w-md mx-auto px-4">
                   Dodajte rezervne dijelove u košaricu i započnite svoju narudžbu.
                 </p>
-                <div className="flex flex-col sm:flex-row gap-3 sm:gap-4 justify-center items-center">
+                <div className="flex flex-wrap justify-center gap-3">
                   <button
                     onClick={() => router.push('/catalog')}
-                    className="bg-[#ff6b00] active:bg-[#ff7f1a] text-black px-8 sm:px-10 py-4 sm:py-5 rounded-full font-bold text-base sm:text-lg transition-all active:scale-95 sm:hover:scale-105 touch-manipulation shadow-lg hover:shadow-xl"
+                    className="action action-primary"
                   >
                     Pregledaj katalog
                   </button>
                   <button
                     onClick={() => router.push('/contact')}
-                    className="border border-[#ff6b00]/50 text-[#ff6b00] active:bg-[#ff6b00]/10 px-6 sm:px-8 py-3 sm:py-4 rounded-full font-semibold text-sm sm:text-base transition-all active:scale-95 sm:hover:scale-105 touch-manipulation"
+                    className="action action-outline"
                   >
                     Kontakt
                   </button>
@@ -114,77 +102,62 @@ export default function CartPage() {
               <div className="space-y-6 sm:space-y-8">
                 {/* Cart Items List */}
                 <div className="space-y-3 sm:space-y-4">
-                  {cartItems.map((item, index) => (
+                  {cartItems.map((item) => (
                     <div
                       key={item.part.id}
                       data-testid="cart-item"
-                      className="bg-[#101010] border border-white/5 rounded-xl sm:rounded-2xl p-4 sm:p-5 md:p-6 hover:border-[#ff6b00]/30 transition-all duration-300 hover:shadow-lg hover:shadow-[#ff6b00]/5"
-                      style={{ animationDelay: `${index * 100}ms` }}
+                      className="rounded-xl border border-white/10 bg-panel p-3.5 sm:p-5"
                     >
-                      <div className="flex flex-col sm:flex-row gap-4 sm:gap-6">
-                        {/* Product Image */}
-                        <div className="flex-shrink-0 self-start relative">
-                          {item.part.thumbUrl || item.part.imageUrl ? (
-                            <Image
-                              src={item.part.thumbUrl || item.part.imageUrl}
-                              alt={item.part.name}
-                              width={96}
-                              height={96}
-                              unoptimized
-                              sizes="(max-width: 640px) 80px, 96px"
-                              placeholder={item.part.blurData ? 'blur' : 'empty'}
-                              blurDataURL={item.part.blurData || undefined}
-                              className="w-20 h-20 sm:w-24 sm:h-24 object-cover rounded-lg shadow-md"
-                            />
-                          ) : (
-                            <div className="w-20 h-20 sm:w-24 sm:h-24 bg-gradient-to-br from-[#1a1a1a] to-[#0f0f0f] rounded-lg flex items-center justify-center border border-white/5">
-                              <span className="text-neutral-500 text-xs sm:text-sm font-medium">N/A</span>
-                            </div>
-                          )}
-                          <div className="absolute -top-1 -right-1 w-6 h-6 bg-[#ff6b00] rounded-full flex items-center justify-center text-xs font-bold text-black">
-                            {item.quantity}
-                          </div>
+                      <div className="flex gap-3 sm:gap-6">
+                        <div className="relative size-[66px] shrink-0 overflow-hidden rounded-lg bg-white sm:size-28">
+                          <PartImage src={item.part.thumbUrl} fallback={item.part.imageUrl} alt={item.part.name} sizes="112px" />
                         </div>
 
                         {/* Product Details and Controls */}
                         <div className="flex-grow min-w-0">
-                          <div className="flex items-start justify-between gap-3 mb-3">
+                          <div className="mb-3 flex items-start justify-between gap-1">
                             <div className="flex-grow min-w-0">
-                              <h3 className="text-base sm:text-lg md:text-xl font-bold text-white mb-2 line-clamp-2">{item.part.name}</h3>
+                              <h3 className="mb-2 line-clamp-2 font-bold text-white [overflow-wrap:anywhere] sm:text-xl">{item.part.name}</h3>
                               <div className="text-xs sm:text-sm text-neutral-400 space-y-0.5 sm:space-y-1">
                                 {item.part.brand && <p className="truncate">Brend: {item.part.brand}</p>}
                                 {item.part.model && <p className="truncate">Model: {item.part.model}</p>}
+                                <p className={item.quantity >= available(item.part) ? 'text-orange-300' : ''}>Na stanju {available(item.part)} kom.</p>
+                                {item.part.discount > 0 && <p className="text-emerald-300">Popust {item.part.discount}%</p>}
                                 {item.part.catalogNumber && <p className="truncate">Kat. broj: {item.part.catalogNumber}</p>}
                               </div>
                             </div>
                             
                             {/* Remove Button - Mobile Top Right */}
                             <button
-                              onClick={() => removeFromCart(item.part.id)}
+                              disabled={isOrdering} onClick={() => removeFromCart(item.part.id)}
                               data-testid={`cart-remove-${item.part.id}`}
-                              className="text-red-400 active:text-red-300 transition-colors p-1.5 active:scale-95 touch-manipulation"
+                              aria-label={`Ukloni ${item.part.name}`}
+                              className="action action-icon shrink-0 text-neutral-400 hover:bg-red-400/10 hover:text-red-300"
                             >
                               <TrashIcon className="w-5 h-5" />
                             </button>
                           </div>
 
                           {/* Quantity and Price Row */}
-                          <div className="flex items-center justify-between gap-4 flex-wrap">
+                          <div className="flex flex-wrap items-center justify-between gap-3 max-sm:-ml-[78px] max-sm:pt-2">
                             {/* Quantity Controls */}
-                            <div className="flex items-center gap-2 sm:gap-3 bg-[#0a0a0a] rounded-full p-1">
+                            <div className="flex items-center bg-shell border border-white/10 rounded-lg">
                               <button
-                                onClick={() => updateQuantity(item.part.id, item.quantity - 1)}
-                                disabled={item.quantity <= 1}
+                                onClick={() => updateQuantity(item.part.id, Math.min(item.quantity - 1, available(item.part)))}
+                                disabled={isOrdering || item.quantity <= 1 || available(item.part) === 0}
+                                aria-label="Smanji količinu"
                                 data-testid={`cart-decrease-${item.part.id}`}
-                                className="w-8 h-8 sm:w-9 sm:h-9 bg-[#1a1a1a] hover:bg-[#ff6b00] hover:text-black disabled:bg-[#0f0f0f] disabled:text-neutral-600 text-white rounded-full flex items-center justify-center transition-all active:scale-95 touch-manipulation disabled:cursor-not-allowed"
+                                className="action action-icon hover:enabled:bg-white/10 hover:enabled:text-brand disabled:text-neutral-500"
                               >
                                 <MinusIcon className="w-3 h-3 sm:w-4 sm:h-4" />
                               </button>
                               <span data-testid={`cart-qty-${item.part.id}`} className="w-10 sm:w-12 text-center font-semibold text-white text-base sm:text-lg min-w-[2.5rem]">{item.quantity}</span>
                               <button
                                 onClick={() => updateQuantity(item.part.id, item.quantity + 1)}
+                                disabled={isOrdering || item.quantity >= available(item.part)}
+                                aria-label="Povećaj količinu"
                                 data-testid={`cart-increase-${item.part.id}`}
-                                className="w-8 h-8 sm:w-9 sm:h-9 bg-[#1a1a1a] hover:bg-[#ff6b00] hover:text-black text-white rounded-full flex items-center justify-center transition-all active:scale-95 touch-manipulation"
+                                className="action action-icon hover:enabled:bg-white/10 hover:enabled:text-brand disabled:text-neutral-500"
                               >
                                 <PlusIcon className="w-3 h-3 sm:w-4 sm:h-4" />
                               </button>
@@ -192,12 +165,12 @@ export default function CartPage() {
 
                             {/* Price */}
                             <div className="text-right">
-                              <p className="text-lg sm:text-xl md:text-2xl font-bold text-[#ff6b00] animate-pulse">
-                                {(item.part.priceWithVAT * item.quantity).toFixed(2)} BAM
+                              <p className="text-base font-bold tabular-nums text-white sm:text-xl">
+                                {linePrice(item).toFixed(2)} {item.part.currency || 'BAM'}
                               </p>
                               {item.quantity > 1 && (
                                 <p className="text-xs sm:text-sm text-neutral-400">
-                                  {item.part.priceWithVAT.toFixed(2)} BAM × {item.quantity}
+                                  {unitPrice(item.part).toFixed(2)} {item.part.currency || 'BAM'} × {item.quantity}
                                 </p>
                               )}
                             </div>
@@ -209,44 +182,50 @@ export default function CartPage() {
                 </div>
 
                 {/* Cart Summary */}
-                <div className="bg-gradient-to-r from-[#101010] to-[#0f0f0f] border border-[#ff6b00]/20 rounded-xl sm:rounded-2xl p-4 sm:p-5 md:p-6 md:sticky md:safe-sticky-bottom lg:relative lg:bottom-auto backdrop-blur-sm shadow-2xl shadow-[#ff6b00]/10">
+                <div className="rounded-xl border border-white/15 bg-panel p-5 sm:p-6">
                   <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 sm:gap-6">
                     <div>
                       <h3 className="text-xl sm:text-2xl font-bold text-white mb-1 sm:mb-2">Ukupno</h3>
                       <p className="text-sm sm:text-base text-neutral-400">
                         {cartItemCount} {cartItemCount === 1 ? 'artikl' : cartItemCount < 5 ? 'artikla' : 'artikala'}
                       </p>
-                      {cartTotal >= 500 && (
+                      {cartTotal >= FREE_SHIPPING && (
                         <div data-testid="free-shipping-message" className="flex items-center gap-2 mt-2">
-                          <div className="w-2 h-2 bg-green-500 rounded-full animate-pulse"></div>
+                          <div className="w-2 h-2 bg-green-500 rounded-full"></div>
                           <span className="text-xs text-green-400 font-medium">Besplatna dostava!</span>
                         </div>
                       )}
                     </div>
                     <div className="text-left sm:text-right">
-                      <p className="text-2xl sm:text-3xl md:text-4xl font-black text-[#ff6b00] mb-1 sm:mb-2 animate-pulse">
+                      <p className="mb-1 text-3xl font-bold tracking-tight text-brand tabular-nums sm:text-4xl">
                         <span data-testid="cart-total">{cartTotal.toFixed(2)} BAM</span>
                       </p>
                       <p className="text-xs sm:text-sm text-neutral-400">PDV uključen</p>
-                      {cartTotal < 500 && (
-                        <p className="text-xs text-neutral-500 mt-1">
-                          Još {(500 - cartTotal).toFixed(2)} BAM za besplatnu dostavu
+                      {saved > 0 && <p className="mt-1 text-sm font-semibold text-emerald-300">Ušteda {saved.toFixed(2)} BAM</p>}
+                      <progress aria-label="Do besplatne dostave" max={FREE_SHIPPING} value={Math.min(FREE_SHIPPING, cartTotal)}
+                        className="mt-3 block h-2 w-full max-w-sm overflow-hidden rounded-full accent-brand [&::-webkit-progress-bar]:bg-black/35 [&::-webkit-progress-value]:rounded-full [&::-webkit-progress-value]:bg-brand" />
+                      {cartTotal < FREE_SHIPPING && (
+                        <p className="text-xs text-neutral-400 mt-1">
+                          Još {(FREE_SHIPPING - cartTotal).toFixed(2)} BAM za besplatnu dostavu
                         </p>
                       )}
                     </div>
                   </div>
 
-                  <div className="flex flex-col sm:flex-row gap-3 sm:gap-4 mt-6 sm:mt-8">
+                  {blocked && <RequestButton className="mt-3" description={cartItems.map(({part,quantity}) =>
+                    `${quantity} × ${part.name} ${part.catalogNumber}`).join('\n')} />}
+                  {blocked && <p role="alert" className="mt-4 text-sm text-orange-300">Provjerite raspoložive količine. Za stavke bez zaliha ili cijene u BAM zatražite ponudu.</p>}
+                  <div className="mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
                     <button
-                      onClick={() => setShowClearConfirm(true)}
-                      className="flex-1 border border-red-500/50 text-red-400 active:bg-red-500/10 px-4 sm:px-6 py-3 sm:py-4 rounded-full font-semibold transition-all active:scale-95 sm:hover:scale-105 touch-manipulation text-sm sm:text-base"
+                      disabled={isOrdering} onClick={() => setShowClearConfirm(true)}
+                      className="action action-danger max-lg:order-last"
                     >
                       Isprazni košaricu
                     </button>
                     <button
-                      onClick={() => setShowProformaModal(true)}
+                      disabled={isOrdering || blocked} onClick={() => setShowProformaModal(true)}
                       data-testid="open-proforma-modal"
-                      className="flex-1 bg-gradient-to-r from-[#1a1a1a] to-[#0f0f0f] border border-[#ff6b00]/50 text-[#ff6b00] hover:bg-[#ff6b00]/10 active:bg-[#ff6b00]/20 px-4 sm:px-6 py-3 sm:py-4 rounded-full font-semibold text-sm sm:text-base transition-all active:scale-95 sm:hover:scale-105 touch-manipulation flex items-center justify-center gap-2"
+                      className="action action-outline max-lg:order-3"
                     >
                       <svg className="w-4 h-4 sm:w-5 sm:h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
@@ -255,43 +234,42 @@ export default function CartPage() {
                     </button>
                     <button
                       onClick={() => handleOrder('whatsapp')}
-                      disabled={isOrdering}
-                      className="flex-1 bg-gradient-to-r from-[#ff6b00] to-[#ff8533] hover:from-[#ff8533] hover:to-[#ff6b00] active:bg-[#ff7f1a] text-black px-4 sm:px-6 py-3 sm:py-4 rounded-full font-bold text-base sm:text-lg transition-all active:scale-95 sm:hover:scale-105 disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2 touch-manipulation shadow-lg hover:shadow-xl relative overflow-hidden group"
+                      disabled={isOrdering || blocked}
+                      className="action action-primary"
                     >
-                      <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/10 to-transparent -translate-x-full group-hover:translate-x-full transition-transform duration-700"></div>
                       {isOrdering ? (
                         <>
                           <div className="w-4 h-4 sm:w-5 sm:h-5 border-2 border-black/30 border-t-black rounded-full animate-spin"></div>
-                          <span className="text-sm sm:text-base relative z-10">Slanje narudžbe...</span>
+                          <span className="text-sm">Provjera…</span>
                         </>
                       ) : (
                         <>
                           <WhatsAppIcon className="w-4 h-4 sm:w-5 sm:h-5 relative z-10" />
-                          <span className="text-sm sm:text-base relative z-10">Naruči WhatsApp</span>
+                          <span className="text-sm">Naruči putem WhatsAppa</span>
                         </>
                       )}
                     </button>
                     <button
                       onClick={() => handleOrder('viber')}
-                      disabled={isOrdering}
-                      className="flex-1 border border-[#7d3cff]/50 bg-[#7d3cff]/10 text-white px-4 sm:px-6 py-3 sm:py-4 rounded-full font-bold text-base sm:text-lg transition-all active:scale-95 sm:hover:scale-105 disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2 touch-manipulation hover:border-[#9f73ff] hover:bg-[#7d3cff]/20"
+                      disabled={isOrdering || blocked}
+                      className="action action-outline"
                     >
                       <ViberIcon className="w-4 h-4 sm:w-5 sm:h-5" />
-                      <span className="text-sm sm:text-base">Naruči Viber</span>
+                      <span className="text-sm">Naruči putem Vibera</span>
                     </button>
                   </div>
                 </div>
 
                 {/* Order Info */}
-                <div className="bg-gradient-to-br from-[#101010] to-[#0a0a0a] border border-[#ff6b00]/20 rounded-xl sm:rounded-2xl p-4 sm:p-5 md:p-6 hover:border-[#ff6b00]/40 transition-all duration-300">
+                <div className="border-t border-white/10 py-6">
                   <h3 className="text-base sm:text-lg font-bold text-white mb-3 sm:mb-4 flex items-center gap-2">
-                    <div className="w-2 h-2 bg-[#ff6b00] rounded-full animate-pulse"></div>
+                    <div className="w-2 h-2 bg-[#ff6b00] rounded-full"></div>
                     Informacije o narudžbi
                   </h3>
                   <div className="space-y-2 sm:space-y-3 text-xs sm:text-sm text-neutral-300">
                     <div className="flex items-start gap-2">
                       <span className="text-green-400 mt-0.5">✓</span>
-                      <p><strong className="text-white">Besplatna dostava</strong> za narudžbe preko 500 BAM</p>
+                      <p><strong className="text-white">Besplatna dostava</strong> za narudžbe od {FREE_SHIPPING} BAM</p>
                     </div>
                     <div className="flex items-start gap-2">
                       <span className="text-green-400 mt-0.5">✓</span>

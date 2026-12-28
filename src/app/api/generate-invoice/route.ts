@@ -9,7 +9,10 @@ import {
   formatCustomerContactSummary,
   isValidEmail,
 } from "@/lib/invoices/contactDetails";
-import { saveInvoicePdfToBlob } from "@/lib/invoices/blobStorage";
+import { checkCart, CartError, samePrices } from "@/lib/checkout";
+import { unitPrice } from "@/lib/pricing";
+import { db, withRetry } from "@/db";
+import { sql } from "drizzle-orm";
 
 export const runtime = "nodejs";
 
@@ -33,10 +36,10 @@ export async function POST(request: NextRequest) {
   try {
     const payload = (await request.json().catch(() => ({}))) as GenerateInvoicePayload;
 
-    const cartItems = Array.isArray(payload.cartItems)
+    const submitted = Array.isArray(payload.cartItems)
       ? (payload.cartItems as CartItem[])
       : [];
-    const cartTotal =
+    const submittedTotal =
       typeof payload.cartTotal === "number"
         ? payload.cartTotal
         : Number(payload.cartTotal ?? 0);
@@ -51,13 +54,13 @@ export async function POST(request: NextRequest) {
       address: normalizeText(payload.companyDetails?.address),
     };
 
-    if (!cartItems.length) {
+    if (!submitted.length) {
       return NextResponse.json(
         { error: "Košarica je prazna. Dodajte artikle prije generisanja predračuna." },
         { status: 400 }
       );
     }
-    if (!Number.isFinite(cartTotal) || cartTotal <= 0) {
+    if (!Number.isFinite(submittedTotal) || submittedTotal <= 0) {
       return NextResponse.json(
         { error: "Ukupan iznos predračuna nije ispravan." },
         { status: 400 }
@@ -115,37 +118,24 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const { db, withRetry } = await import("@/db");
-    const { invoices } = await import("@/db/schema");
-    const { count } = await import("drizzle-orm");
-
-    let invoiceNumber = `PR-${Date.now().toString().slice(-8)}`;
-    let dbAvailable = false;
-    let invoiceColumns = { hasStatus: true, hasSentAt: true };
-
-    try {
-      invoiceColumns = await ensureInvoiceColumns();
-      const result = await withRetry(async () =>
-        db.select({ count: count() }).from(invoices)
-      );
-
-      const rawCount = result[0]?.count;
-      const countValue =
-        typeof rawCount === "bigint" ? Number(rawCount) : Number(rawCount ?? 0);
-      const nextInvoiceNumber = Number.isFinite(countValue) ? countValue + 1 : NaN;
-
-      if (Number.isFinite(nextInvoiceNumber)) {
-        invoiceNumber = `PR-${String(nextInvoiceNumber).padStart(4, "0")}`;
-      }
-      dbAvailable = true;
-    } catch (dbCountError) {
-      const dbErrorMessage =
-        dbCountError instanceof Error ? dbCountError.message : String(dbCountError);
-      console.warn(
-        `Invoice table is not available yet, using fallback invoice number: ${dbErrorMessage}`
-      );
+    const checked = await checkCart(submitted);
+    if (!samePrices(submitted, checked.cartItems) || submittedTotal !== checked.cartTotal) {
+      throw new CartError("Cijene su se promijenile. Osvježite košaricu i provjerite iznos.");
     }
+    const cartTotal = checked.cartTotal;
+    const cartItems = checked.cartItems.map(({part, quantity}) => ({
+      quantity, quotedPriceWithVAT: unitPrice(part), part: { ...part, imageUrl: "", thumbUrl: undefined },
+    }));
+    const invoiceColumns = await ensureInvoiceColumns();
+    if (!invoiceColumns.hasTable) throw new Error("Invoice storage unavailable");
 
+    // Reserve the existing serial ID once. Concurrent requests cannot receive the same number.
+    const allocation = await withRetry(() => db.execute(sql`
+      select nextval(pg_get_serial_sequence('invoices', 'id')) as id
+    `), 2, 150);
+    const id = Number(allocation.rows[0]?.id);
+    if (!Number.isSafeInteger(id) || id <= 0) throw new Error("Invalid invoice sequence");
+    const invoiceNumber = `PR-${new Date().getFullYear()}-${String(id).padStart(5, "0")}`;
     const issuedAt = new Date();
     const pdfBuffer = await generateProformaPdf({
       invoiceNumber,
@@ -155,51 +145,36 @@ export async function POST(request: NextRequest) {
       issuedAt,
     });
 
-    let pdfSavedToBlob = false;
-    if (process.env.BLOB_READ_WRITE_TOKEN) {
-      try {
-        await saveInvoicePdfToBlob(invoiceNumber, pdfBuffer);
-        pdfSavedToBlob = true;
-      } catch (blobError) {
-        console.warn("Failed to save invoice PDF to Blob storage:", blobError);
+    const values = {
+      id, invoiceNumber,
+      customerName: normalizedCompanyDetails.companyName,
+      customerId: normalizedCompanyDetails.idNumber,
+      customerPdv: normalizedCompanyDetails.pdvNumber,
+      customerContact: formatCustomerContactSummary(normalizedCompanyDetails),
+      customerAddress: normalizedCompanyDetails.address,
+      cartData: JSON.stringify(cartItems),
+      totalAmount: cartTotal.toFixed(2),
+      createdAt: issuedAt,
+      updatedAt: issuedAt,
+    };
+    // Retry the exact same write on a temporary failure, including a lost response.
+    await withRetry(async () => {
+      const saved = await db.execute(sql`
+        INSERT INTO invoices (id, invoice_number, customer_name, customer_id, customer_pdv,
+          customer_contact, customer_address, cart_data, total_amount, created_at, updated_at)
+        VALUES (${id}, ${invoiceNumber}, ${values.customerName}, ${values.customerId},
+          ${values.customerPdv}, ${values.customerContact}, ${values.customerAddress},
+          ${values.cartData}, ${values.totalAmount}, ${issuedAt.toISOString()}, ${issuedAt.toISOString()})
+        ON CONFLICT (id) DO NOTHING RETURNING id`);
+      if (!saved.rows.length) {
+        const found = await db.execute(sql`select id from invoices where id = ${id}
+          and invoice_number = ${invoiceNumber} and cart_data = ${values.cartData}
+          and customer_name = ${values.customerName} and customer_contact = ${values.customerContact}
+          and customer_id = ${values.customerId} and customer_pdv = ${values.customerPdv}
+          and customer_address = ${values.customerAddress}`);
+        if (!found.rows.length) throw new Error("Invoice write not confirmed");
       }
-    }
-
-    let invoiceSaved = false;
-    if (dbAvailable) {
-      try {
-        const values: typeof invoices.$inferInsert = {
-          invoiceNumber,
-          customerName: normalizedCompanyDetails.companyName,
-          customerId: normalizedCompanyDetails.idNumber,
-          customerPdv: normalizedCompanyDetails.pdvNumber,
-          customerContact: formatCustomerContactSummary({
-            name: normalizedCompanyDetails.name,
-            phone: normalizedCompanyDetails.phone,
-            email: normalizedCompanyDetails.email,
-          }),
-          customerAddress: normalizedCompanyDetails.address,
-          cartData: JSON.stringify(cartItems),
-          totalAmount: cartTotal.toString(),
-          createdAt: issuedAt,
-          updatedAt: issuedAt,
-        };
-
-        if (invoiceColumns.hasStatus) {
-          values.status = "created";
-        }
-        if (invoiceColumns.hasSentAt) {
-          values.sentAt = null;
-        }
-
-        await withRetry(async () =>
-          db.insert(invoices).values(values)
-        );
-        invoiceSaved = true;
-      } catch (saveError) {
-        console.error("Error saving invoice:", saveError);
-      }
-    }
+    }, 3, 150);
 
     return new NextResponse(Buffer.from(pdfBuffer), {
       status: 200,
@@ -207,15 +182,15 @@ export async function POST(request: NextRequest) {
         "Content-Type": "application/pdf",
         "Content-Disposition": `attachment; filename="predracun-${invoiceNumber}.pdf"`,
         "X-Invoice-Number": invoiceNumber,
-        "X-DB-Saved": invoiceSaved ? "true" : "false",
-        "X-PDF-Blob-Saved": pdfSavedToBlob ? "true" : "false",
+        "X-DB-Saved": "true",
+        "Cache-Control": "private, no-store",
       },
     });
   } catch (error) {
-    console.error("Error generating invoice:", error);
+    if (error instanceof CartError) return NextResponse.json({ error: error.message }, { status: 409 });
     return NextResponse.json(
-      { error: "Došlo je do greške prilikom generisanja predračuna" },
-      { status: 500 }
+      { error: "Spremanje predračuna nije potvrđeno. Podaci su ostali u obrascu. Pokušajte ponovo." },
+      { status: 503 }
     );
   }
 }

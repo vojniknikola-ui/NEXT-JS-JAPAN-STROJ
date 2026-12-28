@@ -153,5 +153,7 @@ export async function ensureInvoiceColumns() {
       throw error;
     });
   }
-  return await schemaReadyPromise;
+  const state = await schemaReadyPromise;
+  if (!state.hasTable) schemaReadyPromise = null;
+  return state;
 }

@@ -1,3 +1,6 @@
+import { exactMachine } from '@/lib/machines/directory';
+import { machineCondition } from '@/lib/machines/condition';
+import { origin } from '@/lib/parts/origin';
 import { db } from "@/db";
 import { parts, categories, partImages } from "@/db/schema";
 import { and, asc, desc, eq, gt, ilike, isNull, lt, or, sql, type SQL } from "drizzle-orm";
@@ -163,7 +166,8 @@ export async function GET(req: Request) {
       : [];
 
     const where: SQL[] = [isNull(parts.deletedAt)];
-    const effectivePrice = sql`COALESCE(${parts.priceWithVAT}, ${parts.price})`;
+    const effectivePrice = sql`round(COALESCE(${parts.priceWithVAT}, ${parts.price}) *
+      (100 - COALESCE(${parts.discount}, 0)) / 100, 2)`;
     const effectivePriceWithoutVat = sql`COALESCE(${parts.priceWithoutVAT}, ${parts.price})`;
     const queryPrefix = q ? `${q}%` : "";
     const queryContains = q ? `%${q}%` : "";
@@ -202,7 +206,11 @@ export async function GET(req: Request) {
       `
       : sql<number>`0`;
 
-    if (q) {
+    const selectedMachine = q && status === 'active' ? exactMachine(q) : undefined;
+    if (selectedMachine) {
+      const condition = machineCondition(selectedMachine.brand,selectedMachine.model);
+      if (condition) where.push(condition);
+    } else if (q) {
       const fullQueryFilter = or(
         ilike(parts.title, `%${q}%`),
         ilike(parts.brand, `%${q}%`),
@@ -267,7 +275,7 @@ export async function GET(req: Request) {
           ? or(...searchFilterCandidates)
           : searchFilterCandidates[0];
       if (searchFilter && tokenFilters.length) {
-        const combinedSearchFilter = and(searchFilter, ...tokenFilters);
+        const combinedSearchFilter = or(searchFilter, and(...tokenFilters));
         if (combinedSearchFilter) where.push(combinedSearchFilter);
       } else if (searchFilter) {
         where.push(searchFilter);
@@ -283,7 +291,10 @@ export async function GET(req: Request) {
         .split(",")
         .map((entry) => entry.trim())
         .filter(Boolean);
-      if (brands.length === 1) {
+      if (status === 'active' && brands.length) {
+        const exactBrands = or(...brands.map(entry => sql`trim(${parts.brand}) = ${entry}`));
+        if (exactBrands) where.push(exactBrands);
+      } else if (brands.length === 1) {
         where.push(ilike(parts.brand, `%${brands[0]}%`));
       } else if (brands.length > 1) {
         const brandFilter = or(...brands.map((entry) => ilike(parts.brand, `%${entry}%`)));
@@ -296,6 +307,7 @@ export async function GET(req: Request) {
         .split(",")
         .map((entry) => entry.trim())
         .filter(Boolean);
+      if (deliveryValues.length && status === 'active') where.push(gt(parts.stock, 0));
       if (deliveryValues.length === 1) {
         where.push(eq(parts.delivery, deliveryValues[0]));
       } else if (deliveryValues.length > 1) {
@@ -402,6 +414,7 @@ export async function GET(req: Request) {
       imageUrl: parts.imageUrl,
       thumbUrl: parts.thumbUrl,
       blurData: parts.blurData,
+      specJson: parts.specJson,
       spec1: parts.spec1,
       spec2: parts.spec2,
       spec3: parts.spec3,
@@ -432,7 +445,8 @@ export async function GET(req: Request) {
       const item = { ...row };
       delete (item as { _effectivePrice?: unknown })._effectivePrice;
       delete (item as { _relevanceScore?: unknown })._relevanceScore;
-      return item;
+      const {specJson, ...display} = item;
+      return status === 'active' ? { ...display, originLabel: origin(specJson) } : item;
     });
 
     let nextCursor: string | null = null;
@@ -455,7 +469,7 @@ export async function GET(req: Request) {
 
     return Response.json({ items, nextCursor, hasMore }, {
       headers: {
-        'Cache-Control': 's-maxage=60, stale-while-revalidate=300',
+        'Cache-Control': 'no-store',
       },
     });
   } catch (error) {

@@ -1,7 +1,9 @@
-import React from 'react';
+import { Fragment } from 'react';
+import { SalesButton } from '@/components/sales/Storefront';
+import StockWatch from '@/components/shop/StockWatch';
 import Link from 'next/link';
-import { Page } from '@/types';
-import { HomeIcon, CatalogIcon, CartIcon, ContactIcon, FacebookIcon } from '@/lib/icons';
+import type { Page } from '@/types';
+import { HomeIcon, CatalogIcon, CartIcon, ContactIcon, PhoneIcon } from '@/lib/icons';
 import { CONTACT_INFO } from '@/lib/constants';
 
 interface HeaderProps {
@@ -10,107 +12,79 @@ interface HeaderProps {
   cartItemCount: number;
 }
 
-const navItems = [
-  { id: 'home', label: 'Početna', mobileLabel: 'Početna', icon: HomeIcon },
-  { id: 'catalog', label: 'Rezervni dijelovi', mobileLabel: 'Dijelovi', icon: CatalogIcon },
-  { id: 'contact', label: 'Kontakt', mobileLabel: 'Kontakt', icon: ContactIcon },
-  { id: 'cart', label: 'Košarica', mobileLabel: 'Košarica', icon: CartIcon },
+const links = [
+  { id: 'home', label: 'Početna', href: '/', icon: HomeIcon },
+  { id: 'catalog', label: 'Rezervni dijelovi', href: '/catalog', icon: CatalogIcon },
+  { id: 'contact', label: 'Kontakt', href: '/contact', icon: ContactIcon },
 ] as const;
 
-const getPageHref = (page: Page) => (page === 'home' ? '/' : `/${page}`);
+const mobileLinks = [...links, { id: 'cart', label: 'Košarica', href: '/cart', icon: CartIcon }] as const;
 
-const Header: React.FC<HeaderProps> = ({ activePage, setActivePage, cartItemCount: propCartItemCount }) => {
+export function Wordmark() {
+  return (
+    <span className="inline-flex items-center gap-2 text-[1.4rem] font-black italic leading-none tracking-[-.055em] text-white sm:gap-2.5 sm:text-[1.7rem]">
+      <svg aria-hidden="true" className="h-9 w-9 text-brand sm:h-10 sm:w-10" viewBox="0 0 40 42" fill="currentColor">
+        <path fillRule="evenodd" d="M20 0 39 10.5v21L20 42 1 31.5v-21L20 0ZM14 11l-1.4 5h9L19 25h-5l1-4H9.5L7.8 27l3.8 3H21l3.5-3L29 11Z" />
+      </svg>
+      <span>Japan<span className="text-brand">Stroj</span></span>
+    </span>
+  );
+}
+
+export default function Header({ activePage, setActivePage, cartItemCount }: HeaderProps) {
+  const current = activePage === 'productDetail' ? 'catalog' : activePage;
   return (
     <>
-      <header className="bg-[#050505]/95 backdrop-blur-sm text-white shadow-lg shadow-black/20 sticky top-0 z-50 border-b border-white/5">
-        <div className="container mx-auto px-3 sm:px-4 md:px-6 lg:px-8">
-          <div className="flex items-center justify-between h-14 sm:h-16 md:h-18 lg:h-20">
-            <div className="flex-shrink-0 min-w-0">
-              <Link
-                href="/"
-                onClick={() => setActivePage('home')}
-                data-testid="brand-logo"
-                className="text-base sm:text-lg md:text-xl lg:text-2xl xl:text-3xl font-semibold tracking-tight cursor-pointer text-[#ff6b00] truncate block"
-              >
-                Japan<span className="text-white">Stroj</span>
+      <header className="sticky top-0 z-50 border-b border-white/10 bg-[#101214] text-white">
+        <div className="wrap flex h-16 items-center justify-between gap-2 lg:h-[76px]">
+          <Link href="/" onClick={() => setActivePage('home')} data-testid="brand-logo" className="flex">
+            <Wordmark />
+          </Link>
+          <nav aria-label="Glavna navigacija" className="hidden h-full gap-8 lg:flex xl:gap-11">
+            {links.map(({ id, label, href }) => (
+              <Link key={id} href={href} data-testid={`nav-${id}`}
+                aria-current={current === id ? 'page' : undefined}
+                className="relative flex items-center text-sm font-semibold text-neutral-200 transition-colors hover:text-brand aria-[current=page]:text-brand aria-[current=page]:after:absolute aria-[current=page]:after:inset-x-0 aria-[current=page]:after:bottom-0 aria-[current=page]:after:h-[3px] aria-[current=page]:after:bg-brand">
+                {label}
               </Link>
-            </div>
-            <span data-testid="cart-count" className="sr-only">
-              {propCartItemCount}
-            </span>
-            <div className="flex items-center gap-1 sm:gap-2">
-              <nav className="hidden lg:flex items-center space-x-2 xl:space-x-3">
-                {navItems.map((item) => (
-                  <Link
-                    key={item.id}
-                    href={getPageHref(item.id)}
-                    data-testid={`nav-${item.id}`}
-                    aria-current={activePage === item.id ? 'page' : undefined}
-                    className={`relative px-3 xl:px-4 py-2 rounded-full text-sm xl:text-base font-semibold uppercase tracking-wide transition-all duration-200 ${
-                      activePage === item.id
-                        ? 'bg-[#ff6b00] text-black shadow-[0_8px_24px_-12px_rgba(255,107,0,0.9)]'
-                        : 'text-neutral-100 hover:text-[#ff6b00] hover:bg-white/10'
-                    }`}
-                  >
-                    {item.label}
-                    {item.id === 'cart' && propCartItemCount > 0 && (
-                      <span className="absolute -top-2 -right-2 bg-[#ff3b3b] text-white text-xs rounded-full h-5 w-5 flex items-center justify-center">
-                        {propCartItemCount}
-                      </span>
-                    )}
-                  </Link>
-                ))}
-              </nav>
-              <div className="hidden lg:flex items-center space-x-3 xl:space-x-4 ml-6 xl:ml-8 pl-6 xl:pl-8 border-l border-white/10">
-                <a href={CONTACT_INFO.facebookUrl} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-white/5 hover:bg-[#ff6b00] hover:text-black transition-all duration-300 hover:scale-105 border border-white/10 hover:border-[#ff6b00]">
-                  <FacebookIcon className="h-5 w-5" />
-                  <span className="text-sm font-semibold">Facebook</span>
-                </a>
-                <a href={CONTACT_INFO.olxUrl} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-white/5 hover:bg-[#ff6b00] hover:text-black transition-all duration-300 hover:scale-105 border border-white/10 hover:border-[#ff6b00]">
-                  <span className="text-sm font-semibold">OLX</span>
-                </a>
-              </div>
-            </div>
-            <div className="lg:hidden flex items-center gap-2">
-              <a
-                href={`tel:${CONTACT_INFO.phoneClean}`}
-                className="inline-flex h-9 items-center justify-center rounded-full border border-[#ff6b00]/35 bg-[#ff6b00]/10 px-3 text-xs font-bold text-[#ffb27b] active:scale-95"
-              >
-                Poziv
-              </a>
-            </div>
+            ))}
+          </nav>
+          <div className="flex items-center gap-6">
+            <a href={`tel:${CONTACT_INFO.phoneInternational}`}
+              aria-label={`Pozovite ${CONTACT_INFO.phone}`}
+              className="flex min-h-11 items-center gap-2 rounded-lg text-sm font-semibold transition-colors hover:text-brand max-lg:border max-lg:border-white/15 max-lg:px-3">
+              <PhoneIcon aria-hidden className="size-[18px] text-brand" />
+              <span className="hidden min-[380px]:inline">{CONTACT_INFO.phone}</span>
+              <span className="min-[380px]:hidden">Poziv</span>
+            </a>
+            <Link href="/cart" data-testid="nav-cart" aria-current={current === 'cart' ? 'page' : undefined}
+              className="action action-primary hidden lg:inline-flex">
+              <CartIcon aria-hidden className="size-5" /> Košarica
+              <span className="ml-1 min-w-5 rounded-md bg-black/85 px-1 text-center text-xs leading-5 tabular-nums text-white">{cartItemCount}</span>
+            </Link>
+            <span data-testid="cart-count" className="sr-only">{cartItemCount}</span>
           </div>
         </div>
       </header>
-      <nav className="lg:hidden fixed bottom-0 left-0 right-0 z-[55] border-t border-white/10 bg-[#050505]/95 px-2 pt-2 backdrop-blur-xl shadow-[0_-18px_50px_rgba(0,0,0,0.75)] safe-nav-padding">
-        <div className="grid grid-cols-4 gap-1">
-        {navItems.map((item) => (
-            <Link
-              key={item.id}
-              href={getPageHref(item.id)}
-              data-testid={`nav-${item.id}-mobile`}
-              aria-current={activePage === item.id ? 'page' : undefined}
-              className={`relative flex min-h-[56px] flex-col items-center justify-center rounded-2xl px-1 py-2 transition-all duration-200 active:scale-95 ${
-                activePage === item.id
-                  ? 'bg-[#ff6b00] text-black shadow-[0_10px_28px_-14px_rgba(255,107,0,0.95)]'
-                  : 'text-neutral-300 active:bg-white/8 active:text-[#ffb27b]'
-              }`}
-            >
-              <item.icon className="h-5 w-5" />
-              <span className="mt-1 text-center text-[10px] font-bold leading-tight">
-                {item.mobileLabel}
-              </span>
-              {item.id === 'cart' && propCartItemCount > 0 && (
-                <span className="absolute right-1 top-1 flex h-5 min-w-5 items-center justify-center rounded-full border-2 border-[#050505] bg-[#ff3b3b] px-1 text-[10px] font-black text-white shadow-lg">
-                  {propCartItemCount > 9 ? '9+' : propCartItemCount}
+      <StockWatch />
+      <nav aria-label="Mobilna navigacija" className="safe-nav-padding fixed inset-x-0 bottom-0 z-[55] grid grid-cols-5 border-t border-white/15 bg-[#121416] px-1 text-white shadow-[0_-6px_24px_#0003] lg:hidden">
+        {mobileLinks.map(({ id, label, href, icon: Icon }) => (
+          <Fragment key={id}>
+            {id === 'contact' && <SalesButton mobile />}
+            <Link href={href} data-testid={`nav-${id}-mobile`}
+              aria-current={current === id ? 'page' : undefined}
+              className="relative flex min-h-[58px] flex-col items-center justify-center gap-1 border-t-2 border-transparent pt-1 text-[11px] font-semibold text-neutral-300 active:bg-white/5 aria-[current=page]:border-brand aria-[current=page]:text-brand">
+              <Icon className="size-[21px]" aria-hidden />
+              {id === 'catalog' ? 'Dijelovi' : label}
+              {id === 'cart' && cartItemCount > 0 && (
+                <span className="absolute left-[56%] top-0 min-w-5 rounded-full border-2 border-[#121416] bg-brand px-1 text-center text-[10px] font-bold text-black">
+                  {cartItemCount > 99 ? '99+' : cartItemCount}
                 </span>
               )}
             </Link>
+          </Fragment>
         ))}
-        </div>
       </nav>
     </>
   );
-};
-
-export default Header;
+}

@@ -1,27 +1,34 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
-import Image from 'next/image';
+import Link from 'next/link';
+import PartImage from '@/components/catalog/PartImage';
+import Button from '@/components/ui/Button';
 import { useParams, useRouter } from 'next/navigation';
 import Header from '@/components/Header';
 import Footer from '@/components/Footer';
 import { Page, SparePart, Availability } from '@/types';
-import { ShareIcon, FacebookIcon, CopyIcon, CheckIcon, CartIcon, WhatsAppIcon } from '@/lib/icons';
+import { ArrowLeftIcon, ShareIcon, FacebookIcon, CopyIcon, CheckIcon, CartIcon, WhatsAppIcon } from '@/lib/icons';
 import { useCart } from '@/lib/hooks/useCart';
-import { useSpareParts } from '@/lib/hooks/useSpareParts';
+import ProductCard, { type PartData } from '@/components/catalog/ProductCard';
+import { available, orderable, unitPrice } from '@/lib/pricing';
+import { origin } from '@/lib/parts/origin';
+import { AskSales } from '@/components/sales/Storefront';
+import RequestButton from '@/components/shop/RequestButton';
+import { WatchButton } from '@/components/shop/StockWatch';
 import { useToast } from '@/components/ui/ToastProvider';
 import ImageLightbox from '@/components/ui/ImageLightbox';
 import ProductDetailLoadingScreen from '@/components/product/ProductDetailLoadingScreen';
 
 const AvailabilityBadge: React.FC<{ availability: Availability }> = ({ availability }) => {
-  const baseClasses = 'px-2 sm:px-3 py-1 text-[10px] sm:text-xs font-semibold rounded-full uppercase tracking-wide text-white';
+  const baseClasses = 'px-2 sm:px-3 py-1 text-[10px] sm:text-xs font-semibold rounded-md tracking-wide';
   switch (availability) {
     case Availability.Available:
-      return <div className={`${baseClasses} bg-emerald-500/90`}>Dostupno odmah</div>;
+      return <div className={`${baseClasses} bg-emerald-950 text-emerald-300`}>Dostupno odmah</div>;
     case Availability.FifteenDays:
       return <div className={`${baseClasses} bg-[#ff6b00] text-black`}>Rok isporuke 15 dana</div>;
     case Availability.OnRequest:
-      return <div className={`${baseClasses} bg-red-500/90`}>Dostupnost po dogovoru</div>;
+      return <div className={`${baseClasses} bg-zinc-700`}>Dostupnost po dogovoru</div>;
     default:
       return null;
   }
@@ -34,7 +41,7 @@ type RecentlyViewedProduct = Pick<
   currency: string;
 };
 
-const FALLBACK_PRODUCT_IMAGE = 'https://via.placeholder.com/1200x900?text=JapanStroj';
+
 
 export default function ProductDetailPage() {
   const params = useParams();
@@ -43,11 +50,11 @@ export default function ProductDetailPage() {
   const productId = parseInt(params.id as string);
 
   const [activePage, setActivePage] = useState<Page>('productDetail');
-  const { cartItemCount, addToCart } = useCart();
-  const { getRecommendations } = useSpareParts();
+  const { cartItemCount, addToCart, cartItems, isLoaded } = useCart();
+  const [originLabel,setOriginLabel] = useState('');
   const [product, setProduct] = useState<SparePart | null>(null);
   const [isLoading, setIsLoading] = useState(true);
-  const [recommendations, setRecommendations] = useState<SparePart[]>([]);
+  const [recommendations, setRecommendations] = useState<(PartData & {reason:string})[]>([]);
   const [shareMenuOpen, setShareMenuOpen] = useState(false);
   const [linkCopied, setLinkCopied] = useState(false);
   const [isAdded, setIsAdded] = useState(false);
@@ -56,18 +63,18 @@ export default function ProductDetailPage() {
   const [lightboxOpen, setLightboxOpen] = useState(false);
   const [lightboxIndex, setLightboxIndex] = useState(0);
 
-  const mainImageUrl = selectedImage || product?.thumbUrl || product?.imageUrl || FALLBACK_PRODUCT_IMAGE;
+  const mainImageUrl = selectedImage || product?.imageUrl || product?.thumbUrl;
   const mainBlur = selectedBlur || product?.blurData || undefined;
 
   const allLightboxImages = product
     ? [
         {
-          url: product.imageUrl || product.thumbUrl || FALLBACK_PRODUCT_IMAGE,
+          url: product.imageUrl || product.thumbUrl || '',
           thumbUrl: product.thumbUrl,
           blurData: product.blurData,
         },
         ...(product.images || []).map((img) => ({ url: img.url, thumbUrl: img.thumbUrl, blurData: img.blurData })),
-      ]
+      ].filter(image => image.url)
     : [];
 
   useEffect(() => {
@@ -103,9 +110,10 @@ export default function ProductDetailPage() {
         const sparePart: SparePart = {
           id: data.id,
           name: data.title,
+          currency: typeof data.currency === 'string' ? data.currency : 'BAM',
           brand: typeof data.brand === 'string' ? data.brand : '',
           model: typeof data.model === 'string' ? data.model : '',
-          catalogNumber: typeof data.catalogNumber === 'string' ? data.catalogNumber : '',
+          catalogNumber: String(data.catalogNumber || data.sku || ''),
           application: typeof data.application === 'string' ? data.application : '',
           delivery: data.delivery === 'available'
             ? Availability.Available
@@ -145,7 +153,12 @@ export default function ProductDetailPage() {
         }
 
         setProduct(sparePart);
-        setRecommendations(getRecommendations(sparePart, 3));
+        setOriginLabel(origin(typeof data.specJson === 'string' ? data.specJson : undefined));
+        setRecommendations([]);
+        fetch(`/api/related?partId=${productId}`, {signal:controller.signal})
+          .then(res => res.ok ? res.json() : [])
+          .then(items => { if (isActive && Array.isArray(items)) setRecommendations(items); })
+          .catch(() => { /* Related parts never block the product page. */ });
       } catch (error) {
         if (error instanceof DOMException && error.name === 'AbortError') {
           return;
@@ -168,7 +181,7 @@ export default function ProductDetailPage() {
       isActive = false;
       controller.abort();
     };
-  }, [productId, getRecommendations]);
+  }, [productId]);
 
   useEffect(() => {
     if (product && typeof window !== 'undefined') {
@@ -186,7 +199,7 @@ export default function ProductDetailPage() {
           discount: product.discount,
           thumbUrl: product.thumbUrl,
           blurData: product.blurData,
-          currency: 'BAM',
+          currency: product.currency || 'BAM',
         };
         const updated = [slimProduct, ...current.filter((p) => p.id !== product.id)].slice(0, 4);
         localStorage.setItem(key, JSON.stringify(updated));
@@ -224,8 +237,13 @@ export default function ProductDetailPage() {
   };
 
   const productUrl = typeof window !== 'undefined' ? window.location.href : '';
-  const priceAfterDiscount = product ? product.priceWithVAT * (1 - product.discount / 100) : 0;
-  const shareMessage = encodeURIComponent(`Pogledaj ${product?.name} (${product?.catalogNumber}) za ${priceAfterDiscount.toFixed(2)} BAM: ${productUrl}`);
+  const priceAfterDiscount = product ? unitPrice(product) : 0;
+  const inCart = cartItems.find(item => item.part.id === productId)?.quantity ?? 0;
+  const inStock = product && available(product) > 0;
+  const atLimit = product && inCart >= available(product);
+  const description = product && [product.name, product.brand, product.model, product.catalogNumber].filter(Boolean).join(' · ');
+  const shareMessage = encodeURIComponent([product?.name,product?.catalogNumber,
+    priceAfterDiscount ? `${priceAfterDiscount.toFixed(2)} ${product?.currency}` : 'Cijena na upit',productUrl].filter(Boolean).join(' · '));
   const facebookShareUrl = `https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(productUrl)}`;
 
   if (isLoading) {
@@ -234,7 +252,7 @@ export default function ProductDetailPage() {
 
   if (!product) {
     return (
-      <div className="bg-[#0b0b0b] text-neutral-100 min-h-screen flex flex-col">
+      <div className="bg-shell text-neutral-100 min-h-screen flex flex-col">
         <Header activePage={activePage} setActivePage={setActivePage} cartItemCount={cartItemCount} />
         <main className="flex-grow flex items-center justify-center">
           <div className="text-center">
@@ -244,7 +262,7 @@ export default function ProductDetailPage() {
                 setActivePage('catalog');
                 router.push('/catalog');
               }}
-              className="bg-[#ff6b00] hover:bg-[#ff7f1a] text-black px-6 py-3 rounded-full font-semibold transition-all duration-300 hover:scale-105"
+              className="action action-primary"
             >
               Povratak na katalog
             </button>
@@ -256,10 +274,10 @@ export default function ProductDetailPage() {
   }
 
   return (
-    <div className="bg-[#0b0b0b] text-neutral-100 min-h-screen flex flex-col">
+    <div className="bg-shell text-neutral-100 min-h-screen flex flex-col">
       <Header activePage={activePage} setActivePage={setActivePage} cartItemCount={cartItemCount} />
-      <main className="flex-grow safe-main-padding lg:pb-0">
-        <div className="container mx-auto px-3 sm:px-4 py-6 sm:py-8 md:py-10 lg:py-12">
+      <main className="flex-grow">
+        <div className="wrap pb-12 pt-5 sm:pt-8">
           <div className="max-w-6xl mx-auto">
             <button
               type="button"
@@ -268,28 +286,21 @@ export default function ProductDetailPage() {
                 setActivePage('catalog');
                 router.push('/catalog');
               }}
-              className="mb-5 inline-flex items-center gap-2 rounded-full border border-white/15 px-4 py-2 text-sm text-neutral-200 transition-colors hover:border-[#ff6b00]/40 hover:text-[#ff6b00]"
+              className="action action-outline mb-5 px-3"
             >
-              Nazad na katalog
+              <ArrowLeftIcon className="size-4 text-brand" /> Nazad na katalog
             </button>
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 sm:gap-8 md:gap-10 lg:gap-12">
               {/* Product Image & Gallery */}
-              <div className="space-y-4">
-                <div className="relative h-64 sm:h-80 md:h-96">
-                  <Image
-                    src={mainImageUrl}
-                    alt={product.name}
-                    fill
-                    sizes="(max-width: 1024px) 100vw, 50vw"
-                    placeholder={mainBlur ? "blur" : "empty"}
-                    blurDataURL={mainBlur}
-                    className="w-full h-full object-cover rounded-xl sm:rounded-2xl shadow-2xl transition-all duration-300"
-                  />
-                  <div className="absolute top-3 sm:top-4 right-3 sm:right-4">
+              <div className="min-w-0 space-y-4">
+                <div className="relative aspect-[4/3] overflow-hidden rounded-xl bg-white">
+                  <PartImage src={mainImageUrl} alt={product.name} sizes="(max-width: 1024px) 100vw, 552px"
+                    fallback={selectedImage ? undefined : product.thumbUrl} blurData={mainBlur} priority />
+                  <div className="absolute right-3 top-3 z-10">
                     <button
                       onClick={handleShareToggle}
-                      className="p-2 sm:p-2.5 md:p-3 rounded-full bg-black/80 backdrop-blur-sm text-white active:bg-[#ff6b00] active:text-black transition-all duration-300 shadow-lg active:scale-95 sm:hover:scale-110 touch-manipulation"
-                      aria-label="Podijeli proizvod"
+                      className="action action-icon bg-shell/90 text-white hover:bg-brand hover:text-black"
+                      aria-label="Podijeli proizvod" aria-expanded={shareMenuOpen}
                     >
                       <ShareIcon className="w-5 h-5 sm:w-6 sm:h-6" />
                     </button>
@@ -322,123 +333,118 @@ export default function ProductDetailPage() {
                       </div>
                     )}
                   </div>
-                  {/* Zoom Hint */}
+                  {mainImageUrl && (<>
                   <div className="absolute bottom-3 left-3 pointer-events-none">
                     <div className="bg-black/60 backdrop-blur-md px-2 py-1 rounded-lg border border-white/10 flex items-center gap-1.5">
                       <svg className="w-3.5 h-3.5 text-neutral-300" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0zM10 7v3m0 0v3m0-3h3m-3 0H7" />
                       </svg>
-                      <span className="text-[10px] font-bold text-neutral-300 uppercase tracking-wider">Klikni za zoom</span>
+                      <span className="text-[10px] font-bold text-neutral-300 uppercase tracking-wider">Povećaj sliku</span>
                     </div>
                   </div>
                   {/* Click Overlay */}
-                  <button 
+                  <button
                     onClick={() => {
                       const idx = allLightboxImages.findIndex(img => img.url === mainImageUrl);
                       setLightboxIndex(idx >= 0 ? idx : 0);
                       setLightboxOpen(true);
                     }}
-                    className="absolute inset-0 w-full h-full cursor-zoom-in"
+                    className="absolute inset-0 w-full h-full cursor-zoom-in focus-visible:outline-offset-[-4px]"
                     aria-label="Povećaj sliku"
                   />
+                  </>)}
                 </div>
 
                 {/* Gallery Thumbnails */}
                 {product.images && product.images.length > 0 && (
                   <div className="flex gap-3 overflow-x-auto pb-2 scrollbar-hide">
-                    <button 
+                    <button
                       onClick={() => { setSelectedImage(null); setSelectedBlur(null); }}
-                      className={`relative w-20 h-20 rounded-lg overflow-hidden flex-shrink-0 border-2 transition-all ${!selectedImage ? 'border-[#ff6b00]' : 'border-transparent'}`}
+                      className={`relative w-20 h-20 rounded-lg bg-white overflow-hidden flex-shrink-0 border-2 transition-all ${!selectedImage ? 'border-[#ff6b00]' : 'border-transparent'}`}
                     >
-                      <Image src={product.thumbUrl || product.imageUrl || FALLBACK_PRODUCT_IMAGE} alt="Main" fill className="object-cover" />
+                      <PartImage src={product.thumbUrl} fallback={product.imageUrl} alt="Glavna slika" sizes="80px" />
                     </button>
                     {product.images.map((img, idx) => (
-                      <button 
+                      <button
                         key={idx}
                         onClick={() => { setSelectedImage(img.url); setSelectedBlur(img.blurData || null); }}
-                        className={`relative w-20 h-20 rounded-lg overflow-hidden flex-shrink-0 border-2 transition-all ${selectedImage === img.url ? 'border-[#ff6b00]' : 'border-transparent'}`}
+                        className={`relative w-20 h-20 rounded-lg bg-white overflow-hidden flex-shrink-0 border-2 transition-all ${selectedImage === img.url ? 'border-[#ff6b00]' : 'border-transparent'}`}
                       >
-                        <Image src={img.thumbUrl || img.url} alt={`Gallery ${idx}`} fill className="object-cover" />
+                        <PartImage src={img.thumbUrl} fallback={img.url} alt={`Slika ${idx + 2}`} sizes="80px" />
                       </button>
                     ))}
                   </div>
                 )}
               </div>
 
-              {/* Product Details */}
-              <div className="space-y-4 sm:space-y-5 md:space-y-6">
+              <div className="min-w-0 space-y-5 [overflow-wrap:anywhere] lg:pt-2">
                 <div>
-                  <h1 className="text-xl sm:text-2xl md:text-3xl font-bold text-white mb-2">{product.name}</h1>
-                  <p className="text-neutral-400 text-sm sm:text-base md:text-lg">{product.brand} - {product.model}</p>
+                  {(product.brand || product.model) && (
+                    <p className="eyebrow mb-3">{[product.brand, product.model].filter(Boolean).join(' · ')}</p>
+                  )}
+                  <h1 className="mb-4 text-2xl font-bold leading-tight tracking-tight text-white sm:text-4xl">{product.name}</h1>
+                  <div className="flex flex-wrap items-center gap-2">
+                    {originLabel && <span className="rounded bg-white/10 px-3 py-1 text-xs">{originLabel}</span>}
+                    {inStock ? <AvailabilityBadge availability={product.delivery} /> : <span className="text-sm text-orange-300">Nema na stanju</span>}
+                    {inStock && <span className="text-sm text-neutral-300">{available(product)} kom. na stanju</span>}
+                  </div>
                 </div>
 
-                <div className="flex items-center gap-3 sm:gap-4">
-                  <AvailabilityBadge availability={product.delivery} />
-                  {isAdded && (
-                    <div className="flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-500/10 border border-emerald-500/30 text-emerald-400 text-[10px] sm:text-xs font-bold uppercase tracking-wider">
-                      <CheckIcon className="w-3.5 h-3.5" />
-                      U košarici
+                <dl className="divide-y divide-white/10 text-sm">
+                  {product.catalogNumber && (
+                    <div className="flex flex-wrap justify-between gap-2 py-3">
+                      <dt className="text-neutral-400">Kataloški broj</dt>
+                      <dd className="select-all font-semibold">{product.catalogNumber}</dd>
                     </div>
                   )}
-                </div>
-
-                <div className="space-y-1.5 sm:space-y-2">
-                  <p className="text-xs sm:text-sm text-neutral-400">
-                    <strong>Kataloški broj:</strong> {product.catalogNumber}
-                  </p>
-                  <p className="text-xs sm:text-sm text-neutral-400">
-                    <strong>Primjena:</strong> {product.application}
-                  </p>
-                </div>
-
-                <div className="space-y-1.5 sm:space-y-2">
-                  <p className="text-xs sm:text-sm text-neutral-300">
-                    <strong>Cijena bez PDV-a:</strong> {product.priceWithoutVAT.toFixed(2)} BAM
-                  </p>
-                  <p className="text-xs sm:text-sm text-neutral-300">
-                    <strong>Cijena sa PDV-om:</strong> {product.priceWithVAT.toFixed(2)} BAM
-                  </p>
-                  {product.discount > 0 && (
-                    <p className="text-[#ff6b00] font-semibold text-sm sm:text-base">
-                      Popust {product.discount.toFixed(2)}% • {priceAfterDiscount.toFixed(2)} BAM
-                    </p>
+                  {product.application && (
+                    <div className="flex flex-wrap justify-between gap-2 py-3">
+                      <dt className="text-neutral-400">Primjena</dt>
+                      <dd className="font-semibold">{product.application}</dd>
+                    </div>
                   )}
-                </div>
+                </dl>
 
-                <div className="pt-4">
-                  <button
-                    data-testid="product-add-to-cart"
-                    onClick={handleAddToCart}
-                    disabled={isAdded}
-                    className={`w-full px-8 py-4 rounded-full font-black text-lg uppercase tracking-wide transition-all duration-300 flex items-center justify-center gap-3 ${
-                      isAdded
-                        ? 'bg-emerald-500 text-white shadow-emerald-500/70'
-                        : 'bg-gradient-to-br from-[#ff6b00] to-[#ff8c33] text-black hover:from-[#ff7f1a] hover:to-[#ffa04d] hover:scale-105 shadow-[0_10px_40px_rgba(255,107,0,0.7)] hover:shadow-[0_15px_50px_rgba(255,107,0,0.9)]'
-                    }`}
-                  >
-                    {isAdded ? (
+                <div className="rounded-xl border border-white/10 bg-panel p-4 sm:p-6">
+                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1 tabular-nums">
+                    <strong className="text-3xl font-bold tracking-tight text-white">{priceAfterDiscount ? `${priceAfterDiscount.toFixed(2)} ${product.currency}` : 'Cijena na upit'}</strong>
+                    {product.discount > 0 && (
                       <>
-                        <CheckIcon className="w-6 h-6" />
-                        Dodano u košaricu!
-                      </>
-                    ) : (
-                      <>
-                        <CartIcon className="w-6 h-6" />
-                        Dodaj u košaricu - {priceAfterDiscount.toFixed(2)} BAM
+                        <del className="text-sm text-neutral-400">{product.priceWithVAT.toFixed(2)} {product.currency}</del>
+                        <span className="rounded bg-orange-400/10 px-2 py-1 text-sm font-bold text-orange-300">−{product.discount}%</span>
                       </>
                     )}
-                  </button>
+                  </div>
+                  <p className="mt-2 text-xs text-neutral-300 sm:text-sm">PDV uključen</p>
+                  <p className="mt-1 text-xs text-neutral-400 sm:text-sm">
+                    {product.discount > 0 ? 'Prije popusta bez PDV-a' : 'Bez PDV-a'} {product.priceWithoutVAT.toFixed(2)} {product.currency}
+                  </p>
+                  <div className="mt-5 max-lg:fixed max-lg:inset-x-0 max-lg:bottom-[calc(68px+env(safe-area-inset-bottom))] max-lg:z-40 max-lg:flex max-lg:items-center max-lg:gap-3 max-lg:border-t max-lg:border-white/10 max-lg:bg-shell max-lg:px-4 max-lg:py-2">
+                    {inStock && orderable(product) && <strong className="shrink-0 text-sm tabular-nums lg:hidden">{priceAfterDiscount.toFixed(2)} BAM</strong>}
+                    {!inStock || !orderable(product) ?
+                      <RequestButton primary stock={!inStock} description={description || product.name} partId={product.id} className="w-full" />
+                    : atLimit && !isAdded ?
+                      <Link className="action action-primary w-full" href="/cart">Pogledaj košaricu</Link>
+                    : <Button data-testid="product-add-to-cart" onClick={handleAddToCart} disabled={isAdded || !isLoaded}
+                        variant={isAdded ? 'success' : 'primary'} className="w-full px-1.5 max-[360px]:text-xs lg:min-h-[52px] lg:text-base">
+                        {isAdded ? <><CheckIcon className="size-5" /> Dodano u košaricu</> :
+                          <><CartIcon className="size-5" /> Dodaj u košaricu</>}
+                      </Button>}
+                  </div>
+                  <AskSales product={{id:product.id,name:product.name,catalogNumber:product.catalogNumber}} />
+                  {!inStock && <WatchButton id={product.id} />}
+                  {(!inStock || orderable(product)) && <RequestButton description={description || product.name} partId={product.id} className="mt-2 w-full" />}
                 </div>
               </div>
             </div>
 
-            {/* Technical Specifications */}
-            <div className="mt-16">
-              <h2 className="text-2xl font-bold text-white mb-8">Tehnička specifikacija</h2>
+            {Object.values(product.technicalSpecs).some(Boolean) && (
+            <div className="mt-12">
+              <h2 className="section-title mb-6">Tehnička specifikacija</h2>
               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
                 {Object.entries(product.technicalSpecs).map(([key, value], index) => (
                   value && (
-                    <div key={key} className="bg-[#101010] border border-white/5 rounded-xl p-6">
+                    <div key={key} className="bg-panel border border-white/10 rounded-xl p-5 [overflow-wrap:anywhere]">
                       <h3 className="text-sm font-semibold text-neutral-400 uppercase tracking-wide mb-2">
                         Specifikacija {index + 1}
                       </h3>
@@ -448,71 +454,27 @@ export default function ProductDetailPage() {
                 ))}
               </div>
             </div>
+            )}
 
-            {/* Recommended Products */}
             {recommendations.length > 0 && (
-              <div className="mt-12 sm:mt-16">
-                <h2 className="text-xl sm:text-2xl font-bold text-white mb-6 sm:mb-8">Preporučeni proizvodi</h2>
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-6">
-                  {recommendations.map((recommendedProduct) => (
-                    <div
-                      key={recommendedProduct.id}
-                      className="bg-[#101010] border border-white/5 rounded-xl p-4 cursor-pointer transition-all duration-300 hover:-translate-y-1 hover:shadow-[0_10px_30px_-15px_rgba(255,107,0,0.5)] group"
-                      onClick={() => router.push(`/product/${recommendedProduct.id}`)}
-                    >
-                      <div className="relative h-32 overflow-hidden rounded-lg mb-3">
-                      <Image
-                          src={recommendedProduct.thumbUrl || recommendedProduct.imageUrl || FALLBACK_PRODUCT_IMAGE}
-                          alt={recommendedProduct.name}
-                          fill
-                          unoptimized
-                          sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
-                          placeholder={recommendedProduct.blurData ? 'blur' : 'empty'}
-                          blurDataURL={recommendedProduct.blurData || undefined}
-                          className="w-full h-full object-cover transform group-hover:scale-105 transition-transform duration-300"
-                        />
-                        <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-300" />
-                      </div>
-
-                      <div className="space-y-2">
-                        <h3 className="text-sm font-semibold text-white line-clamp-2 group-hover:text-[#ff6b00] transition-colors">
-                          {recommendedProduct.name}
-                        </h3>
-                        <p className="text-xs text-neutral-400">
-                          {recommendedProduct.brand} • {recommendedProduct.model}
-                        </p>
-
-                        {/* Recommendation Reasons */}
-                        {recommendedProduct.recommendationReasons && recommendedProduct.recommendationReasons.length > 0 && (
-                          <div className="flex flex-wrap gap-1">
-                            {recommendedProduct.recommendationReasons.slice(0, 2).map((reason, idx) => (
-                              <span key={idx} className="text-[10px] bg-[#ff6b00]/20 text-[#ff6b00] px-2 py-0.5 rounded-full">
-                                {reason}
-                              </span>
-                            ))}
-                          </div>
-                        )}
-
-                        <div className="flex items-center justify-between">
-                          <span className="text-sm font-bold text-[#ff6b00]">
-                            {(recommendedProduct.priceWithVAT * (1 - recommendedProduct.discount / 100)).toFixed(2)} BAM
-                          </span>
-                          {recommendedProduct.discount > 0 && (
-                            <span className="text-xs bg-green-500/20 text-green-400 px-2 py-1 rounded-full">
-                              -{recommendedProduct.discount}%
-                            </span>
-                          )}
-                        </div>
-                      </div>
+              <section className="mt-12 sm:mt-16">
+                <h2 className="section-title">Povezani dijelovi</h2>
+                <p className="mb-5 mt-2 text-sm text-neutral-300">Provjerite odgovara li kataloški broj vašem stroju.</p>
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                  {recommendations.map((item,index) => (
+                    <div className="grid grid-rows-[auto_1fr] gap-2" key={item.id}>
+                      <span className="text-xs font-semibold uppercase tracking-wide text-orange-300">{item.reason}</span>
+                      <ProductCard part={item} cardIndex={index} />
                     </div>
                   ))}
                 </div>
-              </div>
+              </section>
             )}
           </div>
         </div>
       </main>
       <Footer />
+      <div className="h-16 bg-shell lg:hidden" />
 
       {lightboxOpen && (
         <ImageLightbox 

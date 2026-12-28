@@ -7,26 +7,11 @@ import Footer from '@/components/Footer';
 import { Page } from '@/types';
 import { CONTACT_INFO } from '@/lib/constants';
 
-type CartCountItem = { quantity: number };
+import { useCart } from '@/lib/hooks/useCart';
 
 export default function ServicesPage() {
   const [activePage, setActivePage] = React.useState<Page>('services');
-  const [cartItems, setCartItems] = React.useState<CartCountItem[]>([]);
-
-  React.useEffect(() => {
-    if (typeof window !== 'undefined') {
-      const savedCart = localStorage.getItem('japanStrojCart');
-      if (savedCart) {
-        try {
-          setCartItems(JSON.parse(savedCart));
-        } catch (error) {
-          console.error('Error loading cart:', error);
-        }
-      }
-    }
-  }, []);
-
-  const cartItemCount = cartItems.reduce((total, item) => total + item.quantity, 0);
+  const { cartItemCount } = useCart();
 
   const services = [
     {

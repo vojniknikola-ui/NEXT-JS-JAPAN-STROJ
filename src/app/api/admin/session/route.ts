@@ -6,6 +6,7 @@ import {
   clearAdminSessionCookie,
   createAdminSessionCookie,
   getAdminRoleFromRequest,
+  hasSessionSecret,
   roleLabel,
   type AdminRole,
 } from "@/lib/auth/adminSession";
@@ -22,9 +23,9 @@ function resolveRole(username: string, password: string): AdminRole | null {
   const editorUsername = process.env.EDITOR_USERNAME || "editor";
   const readOnlyUsername = process.env.READ_ONLY_USERNAME || "viewer";
 
-  const adminPassword = process.env.ADMIN_PASSWORD || "admin123";
-  const editorPassword = process.env.EDITOR_PASSWORD || "editor123";
-  const readOnlyPassword = process.env.READ_ONLY_PASSWORD || "viewer123";
+  const adminPassword = process.env.ADMIN_PASSWORD;
+  const editorPassword = process.env.EDITOR_PASSWORD;
+  const readOnlyPassword = process.env.READ_ONLY_PASSWORD;
 
   if (username === adminUsername && password === adminPassword) return "admin";
   if (username === editorUsername && password === editorPassword) return "editor";
@@ -64,8 +65,8 @@ export async function GET(request: Request) {
 
 export async function POST(request: Request) {
   const body = (await request.json().catch(() => ({}))) as LoginPayload;
-  const username = body.username?.trim() || "";
-  const password = body.password || "";
+  const username = typeof body?.username === "string" ? body.username.trim() : "";
+  const password = typeof body?.password === "string" ? body.password : "";
 
   if (!username || !password) {
     return NextResponse.json(
@@ -74,6 +75,9 @@ export async function POST(request: Request) {
     );
   }
 
+  if (!hasSessionSecret()) {
+    return NextResponse.json({ error: "Prijava nije podešena. Provjerite postavke administracije na serveru." }, { status: 503 });
+  }
   const role = resolveRole(username, password);
   if (!role) {
     return NextResponse.json(

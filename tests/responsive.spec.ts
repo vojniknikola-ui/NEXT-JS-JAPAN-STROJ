@@ -95,13 +95,15 @@ test.describe('Responsive Design Tests', () => {
     await expect(page.getByTestId('nav-home-mobile')).toBeHidden();
   });
 
-  test('keeps responsive catalog grid classes', async ({ page }) => {
+  test('uses one, two or three catalog columns according to available width', async ({ page }) => {
     await page.goto('/catalog');
-    const className = await page.getByTestId('catalog-grid').getAttribute('class');
-
-    expect(className ?? '').toContain('grid-cols-1');
-    expect(className ?? '').toContain('sm:grid-cols-2');
-    expect(className ?? '').toContain('lg:grid-cols-3');
+    const grid = page.getByTestId('catalog-grid');
+    await expect(grid).toBeVisible();
+    for (const [width, columns] of [[320, 1], [375, 2], [768, 2], [1280, 3]]) {
+      await page.setViewportSize({ width, height: 812 });
+      await expect.poll(() => grid.evaluate(el => getComputedStyle(el).gridTemplateColumns.split(' ').length)).toBe(columns);
+      expect(await page.evaluate(() => document.body.scrollWidth)).toBeLessThanOrEqual(width);
+    }
   });
 
   test('opens and closes filter drawer on mobile', async ({ page }) => {

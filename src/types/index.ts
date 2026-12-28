@@ -31,6 +31,7 @@ export interface SparePart {
   images?: { url: string; thumbUrl?: string; blurData?: string }[];
   technicalSpecs: TechnicalSpecs;
   stock?: number;
+  currency?: string;
   recommendationReasons?: string[];
 }
 
@@ -38,6 +39,7 @@ export type Product = SparePart;
 
 export interface CartItem {
   part: SparePart;
+  quotedPriceWithVAT?: number;
   quantity: number;
 }
 

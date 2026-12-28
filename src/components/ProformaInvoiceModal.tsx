@@ -50,7 +50,7 @@ export default function ProformaInvoiceModal({
   const handleInputChange = (field: keyof CompanyDetails, value: string) => {
     setSubmitError(null);
     setFieldErrors((prev) => {
-      if (!prev[field]) return prev;
+      if (!prev[field] && !(prev.contact && (field === 'email' || field === 'phone'))) return prev;
       const next = { ...prev };
       delete next[field];
       if (field === 'phone' || field === 'email') delete next.contact;
@@ -77,8 +77,10 @@ export default function ProformaInvoiceModal({
 
     if (Object.keys(nextFieldErrors).length > 0) {
       setFieldErrors(nextFieldErrors);
-      setSubmitError('Popunite obavezna polja. Potreban je telefon ili email.');
-      toast.warning('Nedostaju podaci', 'Popunite obavezna polja i unesite telefon ili email.');
+      setSubmitError('Popunite sva obavezna polja prije generisanja predračuna.');
+      requestAnimationFrame(() => {
+        document.querySelector<HTMLInputElement>('dialog[open] input[aria-invalid="true"]')?.focus();
+      });
       return;
     }
 
@@ -104,6 +106,9 @@ export default function ProformaInvoiceModal({
         throw new Error(error.error || 'Došlo je do greške prilikom generisanja predračuna');
       }
 
+      if (response.headers.get('x-db-saved') === 'false') {
+        throw new Error('Spremanje nije potvrđeno. Pokušajte ponovo.');
+      }
       const invoiceNumber = response.headers.get('x-invoice-number') || 'predracun';
       const pdfBlob = await response.blob();
 
@@ -116,7 +121,7 @@ export default function ProformaInvoiceModal({
       link.remove();
       URL.revokeObjectURL(downloadUrl);
 
-      toast.success('Predračun je spreman', `Predračun ${invoiceNumber} je preuzet na računar.`);
+      toast.success('Predračun je spreman', `Predračun ${invoiceNumber} je preuzet.`);
 
       setCompanyDetails({
         companyName: '',
@@ -135,7 +140,8 @@ export default function ProformaInvoiceModal({
       const message =
         error instanceof Error ? error.message : 'Došlo je do greške prilikom generisanja predračuna';
       setSubmitError(message);
-      toast.error('Generisanje nije uspjelo', message);
+      requestAnimationFrame(() => document.querySelector('dialog[open] [role="alert"]')?.scrollIntoView({block:'center'}));
+
     } finally {
       setIsGenerating(false);
     }
@@ -148,7 +154,7 @@ export default function ProformaInvoiceModal({
           Nakon potvrde, PDF predračun će biti automatski preuzet.
         </p>
         {submitError && (
-          <div className="rounded-xl border border-red-500/40 bg-red-950/35 px-3 py-2 text-sm text-red-200">
+          <div role="alert" className="rounded-xl border border-red-500/40 bg-red-950/35 px-3 py-2 text-sm text-red-200">
             {submitError}
           </div>
         )}
@@ -167,34 +173,36 @@ export default function ProformaInvoiceModal({
           />
         </div>
 
-        <div>
-          <label htmlFor="invoice-id-number" className="block text-sm font-semibold text-neutral-100 mb-1">
-            ID broj *
-          </label>
-          <Input
-            id="invoice-id-number"
-            type="text"
-            value={companyDetails.idNumber}
-            onChange={(e: React.ChangeEvent<HTMLInputElement>) => handleInputChange('idNumber', e.target.value)}
-            placeholder="Unesite ID broj"
-            className="w-full"
-            error={fieldErrors.idNumber}
-          />
-        </div>
+        <div className="grid grid-cols-1 gap-3 min-[400px]:grid-cols-2">
+          <div>
+            <label htmlFor="invoice-id-number" className="block text-sm font-semibold text-neutral-100 mb-1">
+              ID broj *
+            </label>
+            <Input
+              id="invoice-id-number"
+              type="text"
+              value={companyDetails.idNumber}
+              onChange={(e: React.ChangeEvent<HTMLInputElement>) => handleInputChange('idNumber', e.target.value)}
+              placeholder="Unesite ID broj"
+              className="w-full"
+              error={fieldErrors.idNumber}
+            />
+          </div>
 
-        <div>
-          <label htmlFor="invoice-pdv-number" className="block text-sm font-semibold text-neutral-100 mb-1">
-            PDV broj *
-          </label>
-          <Input
-            id="invoice-pdv-number"
-            type="text"
-            value={companyDetails.pdvNumber}
-            onChange={(e: React.ChangeEvent<HTMLInputElement>) => handleInputChange('pdvNumber', e.target.value)}
-            placeholder="Unesite PDV broj"
-            className="w-full"
-            error={fieldErrors.pdvNumber}
-          />
+          <div>
+            <label htmlFor="invoice-pdv-number" className="block text-sm font-semibold text-neutral-100 mb-1">
+              PDV broj *
+            </label>
+            <Input
+              id="invoice-pdv-number"
+              type="text"
+              value={companyDetails.pdvNumber}
+              onChange={(e: React.ChangeEvent<HTMLInputElement>) => handleInputChange('pdvNumber', e.target.value)}
+              placeholder="Unesite PDV broj"
+              className="w-full"
+              error={fieldErrors.pdvNumber}
+            />
+          </div>
         </div>
 
         <div>
@@ -239,6 +247,8 @@ export default function ProformaInvoiceModal({
               onChange={(e: React.ChangeEvent<HTMLInputElement>) => handleInputChange('phone', e.target.value)}
               placeholder="+387 61 123 456"
               className="w-full"
+              aria-invalid={fieldErrors.contact ? true : undefined}
+              aria-describedby={fieldErrors.contact ? 'invoice-contact-error' : undefined}
               error={fieldErrors.phone}
             />
           </div>
@@ -263,10 +273,10 @@ export default function ProformaInvoiceModal({
           Potrebno je unijeti barem broj telefona ili email.
         </p>
         {fieldErrors.contact && (
-          <p className="text-xs text-red-300">{fieldErrors.contact}</p>
+          <p id="invoice-contact-error" className="text-sm text-red-300">{fieldErrors.contact}</p>
         )}
 
-        <div className="flex gap-3 pt-4">
+        <div className="flex flex-col-reverse gap-3 pt-4 sm:flex-row">
           <Button
             onClick={onClose}
             variant="secondary"
@@ -280,7 +290,7 @@ export default function ProformaInvoiceModal({
             className="flex-1"
             data-testid="generate-proforma-button"
           >
-            {isGenerating ? 'Generisanje...' : 'Generiši PDF'}
+            {isGenerating ? 'Spremanje…' : submitError && !Object.keys(fieldErrors).length ? 'Pokušaj ponovo' : 'Generiši PDF'}
           </Button>
         </div>
       </div>

@@ -6,7 +6,7 @@ import Footer from '@/components/Footer';
 import { Page } from '@/types';
 import { SearchIcon } from '@/lib/icons';
 
-type CartCountItem = { quantity: number };
+import { useCart } from '@/lib/hooks/useCart';
 
 const mockManuals = [
   {
@@ -95,25 +95,10 @@ const categories = [
 
 export default function ManualsPage() {
    const [activePage, setActivePage] = React.useState<Page>('manuals');
-   const [cartItems, setCartItems] = React.useState<CartCountItem[]>([]);
+   const { cartItemCount } = useCart();
    const [searchTerm, setSearchTerm] = useState('');
    const [selectedCategory, setSelectedCategory] = useState('all');
    const [filteredManuals, setFilteredManuals] = useState(mockManuals);
-
-  React.useEffect(() => {
-    if (typeof window !== 'undefined') {
-      const savedCart = localStorage.getItem('japanStrojCart');
-      if (savedCart) {
-        try {
-          setCartItems(JSON.parse(savedCart));
-        } catch (error) {
-          console.error('Error loading cart:', error);
-        }
-      }
-    }
-  }, []);
-
-  const cartItemCount = cartItems.reduce((total, item) => total + item.quantity, 0);
 
   // Filter manuals based on search and category
   React.useEffect(() => {

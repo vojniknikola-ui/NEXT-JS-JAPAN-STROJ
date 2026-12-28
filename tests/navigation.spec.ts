@@ -7,8 +7,8 @@ test.describe('Navigation Tests', () => {
 
     await expect(page.getByTestId('hero-title')).toBeVisible();
     await expect(page.getByTestId('nav-catalog')).toHaveAttribute('href', '/catalog');
-    await expect(page.getByTestId('nav-services')).toHaveAttribute('href', '/services');
-    await expect(page.getByTestId('nav-manuals')).toHaveAttribute('href', '/manuals');
+    await expect(page.getByTestId('nav-home')).toHaveAttribute('href', '/');
+    await expect(page.getByTestId('nav-contact')).toHaveAttribute('href', '/contact');
     await expect(page.getByTestId('nav-cart')).toHaveAttribute('href', '/cart');
   });
 
@@ -18,9 +18,8 @@ test.describe('Navigation Tests', () => {
 
     await expect(page.getByTestId('nav-home-mobile')).toHaveAttribute('href', '/');
     await expect(page.getByTestId('nav-catalog-mobile')).toHaveAttribute('href', '/catalog');
-    await expect(page.getByTestId('nav-services-mobile')).toHaveAttribute('href', '/services');
     await expect(page.getByTestId('nav-cart-mobile')).toHaveAttribute('href', '/cart');
-    await expect(page.getByTestId('nav-manuals-mobile')).toHaveAttribute('href', '/manuals');
+    await expect(page.getByTestId('nav-contact-mobile')).toHaveAttribute('href', '/contact');
   });
 
   test('opens product page using catalog link href', async ({ page }) => {

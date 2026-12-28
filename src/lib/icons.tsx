@@ -32,7 +32,7 @@ CopyIcon.displayName = 'CopyIcon';
 export const CheckIcon = createStrokeIcon(<path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />);
 CheckIcon.displayName = 'CheckIcon';
 
-export const CartIcon = createStrokeIcon(<path strokeLinecap="round" strokeLinejoin="round" d="M3 3h2l.4 2M7 13h10l4-8H5.4m0 0L7 13m0 0l-1.1 5H19M7 13l-1.1 5M7 13h10m0 0v5a2 2 0 01-2 2H9a2 2 0 01-2-2v-5" />);
+export const CartIcon = createStrokeIcon(<path strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.85" d="M2 3h3l3 13h11l3-10H6 M10 20a1 1 0 1 1-2 0 1 1 0 1 1 2 0 M20 20a1 1 0 1 1-2 0 1 1 0 1 1 2 0" />);
 CartIcon.displayName = 'CartIcon';
 
 export const SearchIcon = createStrokeIcon(<path strokeLinecap="round" strokeLinejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />);
@@ -52,9 +52,9 @@ ViberIcon.displayName = 'ViberIcon';
 
 export const AdminIcon = createStrokeIcon(<path strokeLinecap="round" strokeLinejoin="round" d="M12 6v12m6-6H6" />);
 AdminIcon.displayName = 'AdminIcon';
-export const HomeIcon = createIcon(<path d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6"/>);
+export const HomeIcon = createStrokeIcon(<path strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.85" d="M3 10.5 12 3l9 7.5M5 9v11h5v-6h4v6h5V9" />);
 HomeIcon.displayName = 'HomeIcon';
-export const CatalogIcon = createIcon(<path d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10"/>);
+export const CatalogIcon = createStrokeIcon(<path strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.85" d="M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z" />);
 CatalogIcon.displayName = 'CatalogIcon';
 export const ManualIcon = createIcon(<path d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.746 0 3.332.477 4.5 1.253v13C19.832 18.477 18.246 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"/>);
 ManualIcon.displayName = 'ManualIcon';
@@ -88,3 +88,10 @@ export const XIcon: React.FC<{ className?: string }> = ({ className }) => (
     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
   </svg>
 );
+
+export const PhoneIcon = createStrokeIcon(<path strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.85" d="M6.8 3H4.5A1.5 1.5 0 0 0 3 4.6C3.6 13.5 10.5 20.4 19.4 21a1.5 1.5 0 0 0 1.6-1.5v-2.4a1.6 1.6 0 0 0-1-1.5l-3.4-1.4a1.5 1.5 0 0 0-1.6.3l-1.4 1.4a15 15 0 0 1-5.5-5.5L9.5 9a1.5 1.5 0 0 0 .3-1.6L8.4 4a1.7 1.7 0 0 0-1.6-1Z" />);
+
+export const ArrowRightIcon = createStrokeIcon(<path strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.85" d="M4 12h16m-7-7 7 7-7 7" />);
+
+export const ChatIcon = createStrokeIcon(<path strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.9"
+  d="M5 3.5h14a2.5 2.5 0 0 1 2.5 2.5v9a2.5 2.5 0 0 1-2.5 2.5h-8l-6 4v-4A2.5 2.5 0 0 1 2.5 15V6A2.5 2.5 0 0 1 5 3.5ZM7 9h10M7 13h6"/>);

@@ -1,6 +1,10 @@
 "use client";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Image from "next/image";
+import MachinePicker from '@/components/machines/MachinePicker';
+import SalesInbox from '@/components/sales/SalesInbox';
+import Overview from '@/components/shop/Overview';
+import { readSpecs } from '@/lib/parts/origin';
 import ConfirmDialog from '@/components/ui/ConfirmDialog';
 import { useToast } from '@/components/ui/ToastProvider';
 
@@ -292,13 +296,16 @@ export default function AdminParts() {
   const [invoiceActionLoading, setInvoiceActionLoading] = useState<string | null>(null);
   const invoicePageSize = 20;
 
-  const primaryButtonClass = 'inline-flex items-center justify-center gap-2 rounded-full bg-[#ff6b00] px-6 py-3 text-sm font-semibold uppercase tracking-wide text-black shadow-[0_18px_45px_-20px_rgba(255,107,0,0.9)] transition-all hover:scale-105 hover:bg-[#ff7f1a] disabled:opacity-50 disabled:cursor-not-allowed';
-  const secondaryButtonClass = 'inline-flex items-center justify-center gap-2 rounded-full border border-white/15 px-6 py-3 text-sm font-semibold uppercase tracking-wide text-neutral-200 transition-all hover:border-[#ff6b00] hover:text-[#ff6b00] hover:scale-105';
-  const inputClass = 'w-full rounded-2xl border border-white/10 bg-[#111111] px-4 py-3 text-sm text-neutral-100 placeholder:text-neutral-500 outline-none transition focus:border-[#ff6b00]/50 focus:ring-2 focus:ring-[#ff6b00]/60';
-  const labelClass = 'block text-[0.7rem] font-semibold uppercase tracking-[0.35em] text-neutral-400 mb-2';
+  const primaryButtonClass = 'action action-primary';
+  const secondaryButtonClass = 'action action-outline';
+  const inputClass = 'w-full min-w-0 rounded-lg border border-white/15 bg-[#111111] px-3 py-3 text-base sm:text-sm text-neutral-100 placeholder:text-neutral-400 outline-none transition focus:border-[#ff6b00]/50 focus:ring-2 focus:ring-[#ff6b00]/60';
+  const labelClass = 'mb-2 block text-sm font-medium text-neutral-300';
   const validSortFields: SortField[] = ['id', 'sku', 'brand', 'model', 'title', 'stock', 'priceWithoutVAT', 'priceWithVAT', 'createdAt', 'updatedAt'];
   const canRead = authPermissions.canRead;
   const canEdit = authPermissions.canEdit;
+  const [showChats, setShowChats] = useState(false);
+  const [openChats, setOpenChats] = useState(0);
+  const inbox = canEdit && showChats;
   const canDelete = authPermissions.canDelete;
 
   const clearFieldError = (field: string) => {
@@ -1002,7 +1009,7 @@ export default function AdminParts() {
 
   if (authLoading) {
     return (
-      <div className="min-h-screen bg-gradient-to-b from-[#050505] via-[#0b0b0b] to-[#111111] px-3 py-10 text-neutral-100">
+      <div className="min-h-screen text-neutral-100 bg-gradient-to-b from-[#050505] via-[#0b0b0b] to-[#111111] px-3 py-10 text-neutral-100">
         <div className="mx-auto max-w-xl rounded-3xl border border-white/10 bg-[#101010] p-8 text-center">
           <p className="text-sm uppercase tracking-[0.35em] text-neutral-400">Admin</p>
           <h1 className="mt-3 text-2xl font-bold">Provjera sesije...</h1>
@@ -1013,7 +1020,7 @@ export default function AdminParts() {
 
   if (!canRead) {
     return (
-      <div className="min-h-screen bg-gradient-to-b from-[#050505] via-[#0b0b0b] to-[#111111] px-3 py-10 text-neutral-100">
+      <div className="min-h-screen text-neutral-100 bg-gradient-to-b from-[#050505] via-[#0b0b0b] to-[#111111] px-3 py-10 text-neutral-100">
         <div className="mx-auto max-w-xl rounded-3xl border border-white/10 bg-[#101010] p-8 shadow-[0_35px_90px_-40px_rgba(255,107,0,0.5)]">
           <p className="text-sm uppercase tracking-[0.35em] text-neutral-400">Admin Prijava</p>
           <h1 className="mt-3 text-3xl font-bold text-white">Pristup administraciji</h1>
@@ -1061,8 +1068,8 @@ export default function AdminParts() {
   }
 
   return (
-    <div className="min-h-screen bg-gradient-to-b from-[#050505] via-[#0b0b0b] to-[#111111] px-3 py-8 sm:px-4 sm:py-10 md:px-6 md:py-14 lg:py-16">
-      <div className="mx-auto w-full max-w-7xl space-y-14">
+    <div className="min-h-screen text-neutral-100 bg-gradient-to-b from-[#050505] via-[#0b0b0b] to-[#111111] px-3 py-8 sm:px-4 sm:py-10 md:px-6 md:py-10 lg:py-12">
+      <div className="mx-auto w-full max-w-7xl space-y-7 sm:space-y-9">
         <div className="flex flex-col gap-3">
           <div className="flex flex-wrap items-center gap-3">
             <span className="inline-flex w-max items-center gap-2 rounded-full border border-white/10 bg-white/5 px-4 py-1 text-[0.65rem] font-semibold uppercase tracking-[0.4em] text-neutral-300">
@@ -1075,16 +1082,35 @@ export default function AdminParts() {
               Odjava
             </button>
           </div>
-          <h1 className="text-4xl font-extrabold text-white md:text-5xl">Upravljanje rezervnim dijelovima</h1>
+          <h1 className="page-title">{inbox ? 'Razgovori s kupcima' : 'Upravljanje rezervnim dijelovima'}</h1>
           <p className="max-w-2xl text-sm text-neutral-400">
-            Ažurirajte ponudu komponenti, pratite stanja i kontrolirajte dostupnost u realnom vremenu.
+            {inbox ? 'Pregledajte narudžbe, posebne nabavke i kontakte koje su kupci poslali iz chata.' : 'Pregledajte zalihe, odgovorite na upite i ažurirajte katalog.'}
           </p>
         </div>
 
+        {canEdit && <div role="tablist" aria-label="Administracija" className="inline-flex max-w-full gap-1 rounded-2xl border border-white/10 bg-panel p-1"
+          onKeyDown={event => {
+            if (!['ArrowRight','ArrowLeft'].includes(event.key)) return;
+            event.preventDefault();
+            setShowChats(!inbox);
+            document.getElementById(inbox?'shop-tab':'chat-tab')?.focus();
+          }}>
+          <button id="shop-tab" role="tab" aria-controls="shop-panel" aria-selected={!inbox} tabIndex={inbox?-1:0}
+            className={`action px-3 ${!inbox?'action-primary':'text-neutral-300 hover:text-white'}`}
+            onClick={()=>setShowChats(false)}>Katalog i prodaja</button>
+          <button id="chat-tab" role="tab" aria-controls="chat-panel" aria-selected={inbox} tabIndex={inbox?0:-1}
+            className={`action px-3 ${inbox?'action-primary':'text-neutral-300 hover:text-white'}`}
+            onClick={()=>setShowChats(true)}>Razgovori
+            {!inbox && openChats>0 && <span className="rounded-full bg-orange-300 px-2 text-xs text-black" aria-label={`${openChats} otvorenih`}>{openChats}</span>}
+          </button>
+        </div>}
+        {canEdit && <div role="tabpanel" id="chat-panel" aria-labelledby="chat-tab" hidden={!inbox}>{inbox && <SalesInbox />}</div>}
+        <div role={canEdit?'tabpanel':undefined} id="shop-panel" aria-labelledby={canEdit?'shop-tab':undefined} hidden={inbox} className="space-y-7 sm:space-y-9">
+        {!inbox && <Overview onOpenChats={setOpenChats} canEdit={canEdit} updating={saving || loading} />}
         {/* Filters and Search */}
         <div className="flex flex-col gap-4">
-          <div className="flex items-center justify-between">
-            <div className="flex gap-2">
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex min-w-0 flex-1 gap-2 sm:max-w-md">
               <input
                 id="search-parts"
                 name="search-parts"
@@ -1092,7 +1118,7 @@ export default function AdminParts() {
                 onChange={(e) => setQ(e.target.value)}
                 placeholder="Pretraži dijelove..."
                 className={inputClass}
-                style={{ width: '300px' }}
+                aria-label="Pretraži dijelove"
               />
               <button onClick={() => refresh(q)} className={secondaryButtonClass}>
                 Traži
@@ -1105,7 +1131,7 @@ export default function AdminParts() {
 
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
             <div className="flex flex-col gap-1">
-              <label className="text-xs text-neutral-400 font-medium">📁 Kategorija</label>
+              <label className="text-xs text-neutral-400 font-medium">Kategorija</label>
               <select
                 value={filterCategory}
                 onChange={(e) => {
@@ -1120,7 +1146,7 @@ export default function AdminParts() {
             </div>
 
             <div className="flex flex-col gap-1">
-              <label className="text-xs text-neutral-400 font-medium">📊 Status</label>
+              <label className="text-xs text-neutral-400 font-medium">Status</label>
               <select
                 value={filterStatus}
                 onChange={(e) => {
@@ -1136,7 +1162,7 @@ export default function AdminParts() {
             </div>
 
             <div className="flex flex-col gap-1">
-              <label className="text-xs text-neutral-400 font-medium">🏷️ Brend</label>
+              <label className="text-xs text-neutral-400 font-medium">Brend</label>
               <input
                 id="filter-brand"
                 name="filter-brand"
@@ -1151,7 +1177,7 @@ export default function AdminParts() {
             </div>
 
             <div className="flex flex-col gap-1">
-              <label className="text-xs text-neutral-400 font-medium">🔄 Sortiraj</label>
+              <label className="text-xs text-neutral-400 font-medium">Sortiraj</label>
               <select
                 value={`${sortField}-${sortDirection}`}
                 onChange={(e) => {
@@ -1163,22 +1189,22 @@ export default function AdminParts() {
                 }}
                 className={inputClass}
               >
-                <option value="createdAt-desc">🕒 Najnoviji prvi</option>
+                <option value="createdAt-desc">Najnoviji prvi</option>
                 <option value="createdAt-asc">📅 Najstariji prvi</option>
                 <option value="title-asc">🔤 Naziv A-Z</option>
                 <option value="title-desc">🔡 Naziv Z-A</option>
-                <option value="brand-asc">🏷️ Brend A-Z</option>
-                <option value="brand-desc">🏷️ Brend Z-A</option>
-                <option value="priceWithoutVAT-desc">💰 Cijena ▼</option>
-                <option value="priceWithoutVAT-asc">💰 Cijena ▲</option>
-                <option value="stock-desc">📦 Zaliha ▼</option>
-                <option value="stock-asc">📦 Zaliha ▲</option>
+                <option value="brand-asc">Brend A-Z</option>
+                <option value="brand-desc">Brend Z-A</option>
+                <option value="priceWithoutVAT-desc">Cijena ▼</option>
+                <option value="priceWithoutVAT-asc">Cijena ▲</option>
+                <option value="stock-desc">Zaliha ▼</option>
+                <option value="stock-asc">Zaliha ▲</option>
               </select>
             </div>
           </div>
         </div>
 
-        <div className="rounded-3xl border border-white/10 bg-[#101010] p-10 shadow-[0_35px_90px_-40px_rgba(255,107,0,0.5)]">
+        <div className="rounded-xl border border-white/10 bg-panel p-4 sm:p-6 lg:p-8">
           <div className="flex flex-col gap-2 md:flex-row md:items-center md:justify-between">
             <h2 className="text-2xl font-bold text-white">{editingId ? 'Uredi postojeći dio' : 'Dodaj novi dio'}</h2>
             {editingId && canEdit && (
@@ -1216,10 +1242,13 @@ export default function AdminParts() {
             )}
 
             <div>
-              <h3 className="text-lg font-bold text-white mb-4 pb-2 border-b border-white/10">Osnovni podaci</h3>
+              <div className="mb-4 flex flex-wrap items-center justify-between gap-3 border-b border-white/10 pb-3">
+                <h3 className="text-lg font-bold text-white">Osnovni podaci</h3>
+                {canEdit && <MachinePicker title="Popuni marku i model" choose={m => setForm(prev => ({...prev,brand:m.brand,model:m.model}))} />}
+              </div>
               <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
                 <div>
-                  <label className={labelClass}>Marka</label>
+                  <label htmlFor="part-brand" className={labelClass}>Marka</label>
                   <input
                     id="part-brand"
                     name="part-brand"
@@ -1231,7 +1260,7 @@ export default function AdminParts() {
                   />
                 </div>
                 <div>
-                  <label className={labelClass}>Model</label>
+                  <label htmlFor="part-model" className={labelClass}>Model</label>
                   <input
                     id="part-model"
                     name="part-model"
@@ -1322,6 +1351,17 @@ export default function AdminParts() {
                     <option value="available">Dostupno odmah</option>
                     <option value="15_days">Za 15 dana</option>
                     <option value="on_request">Po dogovoru</option>
+                  </select>
+                </div>
+                <div>
+                  <label className={labelClass} htmlFor="part-origin">Vrsta dijela</label>
+                  <select id="part-origin" className={inputClass}
+                    disabled={!canEdit || readSpecs(form.specJson) === null}
+                    value={String(readSpecs(form.specJson)?.partOrigin ?? '')}
+                    onChange={e => setForm({...form, specJson: JSON.stringify({...readSpecs(form.specJson), partOrigin:e.target.value || undefined})})}>
+                    <option value="">Bez oznake</option>
+                    <option value="original">Originalni dio</option>
+                    <option value="replacement">Zamjenski dio</option>
                   </select>
                 </div>
                 <div>
@@ -1716,10 +1756,10 @@ export default function AdminParts() {
           </div>
         )}
 
-        <div className="rounded-3xl border border-white/10 bg-[#101010] p-10 shadow-[0_35px_90px_-40px_rgba(255,107,0,0.5)]">
+        <div className="rounded-xl border border-white/10 bg-panel p-4 sm:p-6 lg:p-8">
           <div className="flex items-center justify-between mb-6">
             <div>
-              <h2 className="text-2xl font-bold text-white">Inventory Management - Rezervni dijelovi ({filteredAndSorted.length})</h2>
+              <h2 className="text-2xl font-bold text-white">Pregled dijelova ({filteredAndSorted.length})</h2>
               <div className="flex items-center gap-4 mt-1 flex-wrap">
                 <div className="flex items-center gap-2 flex-wrap">
                   {filterCategory && (
@@ -1936,14 +1976,14 @@ export default function AdminParts() {
                         <button
                           onClick={() => editPart(p)}
                           disabled={loading || !canEdit}
-                          className="bg-[#ff6b00] hover:bg-[#ff7f1a] text-black px-4 py-2 rounded-full font-semibold transition-all hover:scale-105 disabled:opacity-50 text-xs"
+                          className="action action-primary px-4"
                         >
                           Uredi
                         </button>
                         <button
                           onClick={() => requestDeletePart(p.id)}
                           disabled={loading || !canDelete}
-                          className="bg-red-600 hover:bg-red-700 text-white px-4 py-2 rounded-full font-semibold transition-all hover:scale-105 disabled:opacity-50 text-xs"
+                          className="action action-danger px-4"
                         >
                           Obriši
                         </button>
@@ -2163,6 +2203,7 @@ export default function AdminParts() {
               </button>
             </div>
           </div>
+        </div>
         </div>
       </div>
       <ConfirmDialog

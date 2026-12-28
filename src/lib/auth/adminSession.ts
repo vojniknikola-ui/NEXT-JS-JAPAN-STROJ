@@ -11,11 +11,18 @@ const COOKIE_NAME = "admin_session";
 const DEFAULT_TTL_SECONDS = 60 * 60 * 12; // 12h
 
 function getSessionSecret() {
-  return process.env.ADMIN_SESSION_SECRET || "dev-admin-secret-change-me";
+  if (process.env.ADMIN_SESSION_SECRET) return process.env.ADMIN_SESSION_SECRET;
+  if (process.env.ADMIN_PASSWORD) return crypto.createHmac("sha256", process.env.ADMIN_PASSWORD).update("JapanStroj/admin-session/v1").digest();
+}
+
+export function hasSessionSecret() {
+  return !!getSessionSecret();
 }
 
 function sign(value: string) {
-  return crypto.createHmac("sha256", getSessionSecret()).update(value).digest("base64url");
+  const key = getSessionSecret();
+  if (!key) throw new Error("Admin session signing is not configured");
+  return crypto.createHmac("sha256", key).update(value).digest("base64url");
 }
 
 function encodePayload(payload: SessionPayload) {
@@ -96,7 +103,7 @@ export function getAdminRoleFromRequest(request: Request): AdminRole | null {
   const cookieHeader = request.headers.get("cookie");
   const cookies = parseCookieHeader(cookieHeader);
   const token = cookies.get(COOKIE_NAME);
-  if (!token) return null;
+  if (!token || !hasSessionSecret()) return null;
 
   const [payloadEncoded, signature] = token.split(".");
   if (!payloadEncoded || !signature) return null;

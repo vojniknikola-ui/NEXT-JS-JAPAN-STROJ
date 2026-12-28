@@ -196,5 +196,9 @@ test.describe('Cart Operations Tests', () => {
 
     await page.getByTestId('generate-proforma-button').click();
     await expect(page.getByText('Popunite sva obavezna polja prije generisanja predračuna.')).toBeVisible();
+    await expect(page.locator('#invoice-company-name')).toBeFocused();
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('dialog')).toBeHidden();
+    await expect(page.getByTestId('open-proforma-modal')).toBeFocused();
   });
 });

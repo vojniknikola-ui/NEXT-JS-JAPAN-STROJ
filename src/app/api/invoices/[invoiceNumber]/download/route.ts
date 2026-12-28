@@ -26,7 +26,7 @@ export async function GET(
     const { invoiceNumber: invoiceNumberParam } = await params;
     const invoiceNumber = decodeURIComponent(invoiceNumberParam);
 
-    const blobPdf = await fetchInvoicePdfFromBlob(invoiceNumber);
+    const blobPdf = /^PR-\d{4}-\d+$/.test(invoiceNumber) ? null : await fetchInvoicePdfFromBlob(invoiceNumber);
     if (blobPdf) {
       return new NextResponse(Buffer.from(blobPdf), {
         status: 200,

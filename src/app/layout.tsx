@@ -1,10 +1,11 @@
 import type { Metadata } from 'next';
-import { Inter } from 'next/font/google';
+import '@fontsource-variable/inter/wght.css';
+import '@fontsource/barlow-condensed/latin-700.css';
+import '@fontsource/barlow-condensed/latin-ext-700.css';
 import './globals.css';
+import Storefront from '@/components/sales/Storefront';
 import ErrorBoundary from '@/components/ErrorBoundary';
 import { ToastProvider } from '@/components/ui/ToastProvider';
-
-const inter = Inter({ subsets: ['latin'] });
 
 export const metadata: Metadata = {
   title: 'JapanStroj - Rezervni dijelovi za građevinske strojeve',
@@ -18,10 +19,10 @@ export default function RootLayout({
 }) {
   return (
     <html lang="bs" suppressHydrationWarning>
-      <body className={inter.className}>
+      <body>
         <ToastProvider>
           <ErrorBoundary>
-            {children}
+            <Storefront>{children}</Storefront>
           </ErrorBoundary>
         </ToastProvider>
       </body>
