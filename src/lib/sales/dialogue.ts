@@ -37,8 +37,10 @@ export const interpretation = z.object({
 });
 export type State = z.infer<typeof context>;
 export type Plan = z.infer<typeof interpretation> & {note?: string};
+export type Fit = 'yes' | 'no' | 'unclear';
 export type Pick = z.infer<typeof pick> & {
-  confirmed?: boolean; alternatives?: string[]; sources?: {title: string; url: string}[];
+  // confirmed: pages tie it to the model. disputed: another page ties it to other models. unclear: no page names the model.
+  fit?: 'confirmed' | 'disputed' | 'unclear'; alternatives?: string[]; sources?: {title: string; url: string; fits?: Fit}[];
 };
 export type SalesReply = {
   picks?: Pick[]; research?: boolean;
@@ -222,8 +224,10 @@ export function recommend(state: State, picks: Pick[], products: SparePart[]): S
   const [first] = picks;
   const message = products.length
     ? `Pronašao sam odgovarajuću oznaku na internetu i imamo je u katalogu${machine ? ` za ${machine}` : ''}. ${byPhone}`
-    : `${machine ? `Za ${machine} preporučujem` : 'Preporučujem'}: ${first.name} ${[first.brand,first.number].filter(Boolean).join(' ')}. ${first.confirmed
-      ? 'Izvori ispod navode ovu oznaku za vaš model.' : 'Oznaka je pronađena na internetu, ali izvor ne navodi izričito vaš model.'} Naručite ovdje. ${byPhone}`;
+    : `${machine ? `Za ${machine} preporučujem` : 'Preporučujem'}: ${first.name} ${[first.brand,first.number].filter(Boolean).join(' ')}. ${
+      first.fit === 'confirmed' ? 'Izvor ispod navodi ovu oznaku za vaš model.' :
+      first.fit === 'disputed' ? 'Izvori se ne slažu oko modela, pa prodaja to provjerava prije isporuke.' :
+      state.model ? 'Izvor ne navodi izričito vaš model, pa prodaja to provjerava prije isporuke.' : 'Oznaka je pronađena na internetu.'} Naručite ovdje. ${byPhone}`;
   return {state: next, mode:'deepseek', message, products, picks: products.length ? [] : picks, suggestions:['Imam kataloški broj','Posebna nabavka']};
 }
 
