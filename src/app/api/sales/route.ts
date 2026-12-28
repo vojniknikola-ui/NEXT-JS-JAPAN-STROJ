@@ -1,6 +1,6 @@
 import { mentionedMachine } from '@/lib/machines/directory';
 import { advance, compact, guided, input, question, reply, searchable, settle, type Plan, type State } from '@/lib/sales/dialogue';
-import { interpret, sensitive } from '@/lib/sales/deepseek';
+import { configured, interpret, sensitive } from '@/lib/sales/deepseek';
 import { findProducts } from '@/lib/sales/catalog';
 
 import { limiter, read } from '@/lib/sales/limits';
@@ -34,7 +34,7 @@ export async function POST(request: Request) {
   }
   const next: State = advance(state, plan, productId);
   const mode = ai ? 'deepseek' : 'guided';
-  const respond = (products: Awaited<ReturnType<typeof findProducts>>) => send(reply(next,plan,products,mode));
+  const respond = (products: Awaited<ReturnType<typeof findProducts>>) => send(reply(next,plan,products,mode,configured()));
   if (['human','shipping','unknown','other'].includes(plan.intent) || question(next,plan)) return respond([]);
   try {
     // A bare alphanumeric code can also look like a model. Prefer an exact catalog number.
