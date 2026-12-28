@@ -8,9 +8,9 @@ type Lead = {
   id: number; kind: 'stock' | 'quote'; contact: string; details: string;
   created_at: string; resolved_at: string | null; stock: number | null;
 };
-type OverviewData = {total: number; empty: number; low: number; normal: number; pending: number; requests: Lead[]; assistant?: {configured:boolean;model:string;dailyLimit:number}};
+type OverviewData = {openChats?:number; total: number; empty: number; low: number; normal: number; pending: number; requests: Lead[]; assistant?: {configured:boolean;model:string;dailyLimit:number}};
 
-export default function Overview({canEdit, updating}: {canEdit: boolean; updating: boolean}) {
+export default function Overview({canEdit, updating, onOpenChats}: {onOpenChats?:(count:number)=>void; canEdit: boolean; updating: boolean}) {
   const toast = useToast();
   const [revision, setRevision] = useState(0);
   const [data, setData] = useState<OverviewData>();
@@ -35,10 +35,10 @@ export default function Overview({canEdit, updating}: {canEdit: boolean; updatin
     fetch('/api/admin/overview', {cache:'no-store',signal:controller.signal}).then(async res => {
       if (!res.ok) throw new Error();
       const payload = await res.json();
-      if (!controller.signal.aborted) { setData(payload); setFailed(false); }
+      if (!controller.signal.aborted) { setData(payload); setFailed(false); onOpenChats?.(payload.openChats ?? 0); }
     }).catch(() => { if (!controller.signal.aborted) setFailed(true); });
     return () => controller.abort();
-  },[revision,updating]);
+  },[revision,updating,onOpenChats]);
   const refresh = () => setRevision(n => n + 1);
   async function toggle(item: Lead) {
     setBusy(true);
@@ -75,6 +75,7 @@ export default function Overview({canEdit, updating}: {canEdit: boolean; updatin
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="min-w-0 flex-1 basis-52">
           <h3 className="font-semibold text-white">Prodajni agent · DeepSeek</h3>
+          <p className="mt-1 break-words font-mono text-xs text-orange-200">{data.assistant.model}</p>
           <p className="mt-1 text-xs leading-5 text-neutral-300">
             {!data.assistant.configured ? 'Vođena pretraga · nedostaje OPENROUTER_API_KEY' :
               !data.assistant.dailyLimit ? 'AI pozivi su isključeni' :

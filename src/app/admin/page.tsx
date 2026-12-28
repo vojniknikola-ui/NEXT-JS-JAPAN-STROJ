@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Image from "next/image";
 import MachinePicker from '@/components/machines/MachinePicker';
+import SalesInbox from '@/components/sales/SalesInbox';
 import Overview from '@/components/shop/Overview';
 import { readSpecs } from '@/lib/parts/origin';
 import ConfirmDialog from '@/components/ui/ConfirmDialog';
@@ -302,6 +303,9 @@ export default function AdminParts() {
   const validSortFields: SortField[] = ['id', 'sku', 'brand', 'model', 'title', 'stock', 'priceWithoutVAT', 'priceWithVAT', 'createdAt', 'updatedAt'];
   const canRead = authPermissions.canRead;
   const canEdit = authPermissions.canEdit;
+  const [showChats, setShowChats] = useState(false);
+  const [openChats, setOpenChats] = useState(0);
+  const inbox = canEdit && showChats;
   const canDelete = authPermissions.canDelete;
 
   const clearFieldError = (field: string) => {
@@ -1078,13 +1082,31 @@ export default function AdminParts() {
               Odjava
             </button>
           </div>
-          <h1 className="page-title">Upravljanje rezervnim dijelovima</h1>
+          <h1 className="page-title">{inbox ? 'Razgovori s kupcima' : 'Upravljanje rezervnim dijelovima'}</h1>
           <p className="max-w-2xl text-sm text-neutral-400">
-            Pregledajte zalihe, odgovorite na upite i ažurirajte katalog.
+            {inbox ? 'Pregledajte narudžbe, posebne nabavke i kontakte koje su kupci poslali iz chata.' : 'Pregledajte zalihe, odgovorite na upite i ažurirajte katalog.'}
           </p>
         </div>
 
-        <Overview canEdit={canEdit} updating={saving || loading} />
+        {canEdit && <div role="tablist" aria-label="Administracija" className="inline-flex max-w-full gap-1 rounded-2xl border border-white/10 bg-panel p-1"
+          onKeyDown={event => {
+            if (!['ArrowRight','ArrowLeft'].includes(event.key)) return;
+            event.preventDefault();
+            setShowChats(!inbox);
+            document.getElementById(inbox?'shop-tab':'chat-tab')?.focus();
+          }}>
+          <button id="shop-tab" role="tab" aria-controls="shop-panel" aria-selected={!inbox} tabIndex={inbox?-1:0}
+            className={`action px-3 ${!inbox?'action-primary':'text-neutral-300 hover:text-white'}`}
+            onClick={()=>setShowChats(false)}>Katalog i prodaja</button>
+          <button id="chat-tab" role="tab" aria-controls="chat-panel" aria-selected={inbox} tabIndex={inbox?0:-1}
+            className={`action px-3 ${inbox?'action-primary':'text-neutral-300 hover:text-white'}`}
+            onClick={()=>setShowChats(true)}>Razgovori
+            {!inbox && openChats>0 && <span className="rounded-full bg-orange-300 px-2 text-xs text-black" aria-label={`${openChats} otvorenih`}>{openChats}</span>}
+          </button>
+        </div>}
+        {canEdit && <div role="tabpanel" id="chat-panel" aria-labelledby="chat-tab" hidden={!inbox}>{inbox && <SalesInbox />}</div>}
+        <div role={canEdit?'tabpanel':undefined} id="shop-panel" aria-labelledby={canEdit?'shop-tab':undefined} hidden={inbox} className="space-y-7 sm:space-y-9">
+        {!inbox && <Overview onOpenChats={setOpenChats} canEdit={canEdit} updating={saving || loading} />}
         {/* Filters and Search */}
         <div className="flex flex-col gap-4">
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
@@ -2181,6 +2203,7 @@ export default function AdminParts() {
               </button>
             </div>
           </div>
+        </div>
         </div>
       </div>
       <ConfirmDialog

@@ -6,19 +6,22 @@ import Link from 'next/link';
 import { CONTACT_INFO } from '@/lib/constants';
 import { useCart } from '@/lib/hooks/useCart';
 import { ArrowLeftIcon, ArrowRightIcon, CartIcon, ChatIcon, PhoneIcon, PlusIcon, XIcon } from '@/lib/icons';
-import type { SalesReply } from '@/lib/sales/dialogue';
-import RequestButton from '@/components/shop/RequestButton';
+import { guided, type SalesReply } from '@/lib/sales/dialogue';
+import Button from '@/components/ui/Button';
+import ContactForm, { type ContactDraft } from './ContactForm';
+import { credential, extractContact, type Topic, type Transcript } from '@/lib/sales/contact';
+import { available, orderable, unitPrice } from '@/lib/pricing';
 import MachinePicker from '@/components/machines/MachinePicker';
 import { identifyModel, label, type CatalogModel } from '@/lib/machines/directory';
 import type { Start } from './Storefront';
 import Comparison from './Comparison';
-import Offer, { description } from './Offer';
+import Offer from './Offer';
 
 type Selection = {productId?:number; machine?:CatalogModel; choice?:number; fresh?:boolean};
 type Turn = {text:string; selection:Selection; result?:SalesReply; error?:string};
 const chip = 'min-h-11 rounded-full border border-orange-300/30 bg-orange-400/5 px-3.5 py-2 text-left text-[13px] font-semibold text-orange-200 transition hover:border-brand hover:bg-brand/15';
 const bubble = 'w-fit max-w-[95%] rounded-2xl rounded-tl-sm bg-[#22262b] px-4 py-3 text-neutral-100';
-const examples = ['Tražim filter','Imam kataloški broj','Trebam ponudu'];
+const examples = ['Tražim filter','Imam kataloški broj','Trebam ponudu','Posebna nabavka'];
 
 function machines() {
   try {
@@ -41,7 +44,9 @@ export default function SalesChat({open,close,entry}: {open:boolean;close:()=>vo
   const [draft,setDraft] = useState('');
   const [saved,setSaved] = useState<CatalogModel[]>([]);
   const [used,setUsed] = useState<Start>();
-  const [sent,setSent] = useState(false);
+  const [sent,setSent] = useState<Topic>();
+  const [lead,setLead] = useState<ContactDraft>();
+  const [warning,setWarning] = useState('');
   const dialog = useRef<HTMLDialogElement>(null);
   const conversation = useRef<HTMLDivElement>(null);
   const newest = useRef<HTMLDivElement>(null);
@@ -88,18 +93,37 @@ export default function SalesChat({open,close,entry}: {open:boolean;close:()=>vo
     task.current = null;
     setDraft('');
     setTurns([]);
-    setSent(false);
+    setSent(undefined);
+    setWarning('');
     input.current?.focus();
   }
   function back() {
     task.current?.abort();
     task.current = null;
     setTurns(previous => previous.slice(0,-1));
-    setSent(false);
+    setSent(undefined);
+    setWarning('');
   }
   async function send(value:string, selection:Selection = {}, retry=false) {
     const text = value.trim();
     if (!text || task.current) return;
+    if (credential.test(text)) {
+      setWarning('Uklonite ključeve i lozinke iz poruke prije slanja.');
+      return;
+    }
+    setWarning('');
+    const contact = extractContact(text,previous?.state.awaiting==='code' && !previous.sourcing);
+    if (contact) {
+      const item = previous?.products.length===1 ? previous.products[0] : undefined;
+      const message = text.replace(contact,'').trim();
+      const state = previous?.state ?? {};
+      const local = guided(message,state);
+      const quantity = local.quantity ?? state.quantity;
+      const source = previous?.sourcing || local.intent==='sourcing' || (item && (quantity ?? 1)>available(item));
+      const buy = item && orderable(item) && /naru[čc]|kupujem|uzimam/i.test(text);
+      setLead({contact,kind:source?'sourcing':buy?'order':'quote',item,state,quantity,message});
+      return;
+    }
     const controller = new AbortController();
     task.current = controller;
     const start = (retry ? turns.slice(0,-1) : turns).slice(-23);
@@ -108,7 +132,8 @@ export default function SalesChat({open,close,entry}: {open:boolean;close:()=>vo
     if (window.matchMedia('(pointer:coarse)').matches) input.current?.blur();
     setTurns([...start,{...turn}]);
     setDraft('');
-    setSent(false);
+    setSent(undefined);
+    setWarning('');
     const timeout = setTimeout(() => controller.abort(),12000);
     try {
       const res = await fetch('/api/sales',{method:'POST',headers:{'Content-Type':'application/json'},
@@ -127,7 +152,25 @@ export default function SalesChat({open,close,entry}: {open:boolean;close:()=>vo
       }
     }
   }
-  const submitted = () => setSent(true);
+  function submitDone(kind:Topic) {
+    setLead(undefined);
+    setDraft('');
+    setSent(kind);
+  }
+  function transcript(draft:ContactDraft):Transcript {
+    const records = turns.map(t => ({
+      customer:t.text.slice(0,500),
+      assistant:t.result?.message || t.error || 'Provjera u toku',
+      products:t.result?.products.map(part => [
+        part.name,part.catalogNumber,part.brand,part.model,
+        orderable(part) ? `${unitPrice(part).toFixed(2)} BAM` : 'Cijena na upit',
+        `${available(part)} kom. na stanju`,
+      ].filter(Boolean).join(' · ').slice(0,320)) ?? [],
+    }));
+    if (draft.contact) records.push({customer:draft.message || 'Ostavljen kontakt za odgovor.',
+      assistant:'Otvoren obrazac za prodaju.',products:[]});
+    return records.slice(-24);
+  }
   const prompts = turns.length ? last?.result?.suggestions ?? [] : examples;
   const showSaved = !turns.length || ['model','engine','code'].includes(last?.result?.state.awaiting || '');
   const start = entry && entry !== used ? entry : undefined;
@@ -139,7 +182,7 @@ export default function SalesChat({open,close,entry}: {open:boolean;close:()=>vo
     className="fixed inset-0 m-0 h-dvh max-h-none w-full max-w-none overflow-hidden bg-[#101215] text-white shadow-2xl backdrop:bg-black/55 sm:top-auto sm:right-5 sm:bottom-5 sm:left-auto sm:h-[min(720px,calc(100dvh-2.5rem))] sm:w-[438px] sm:rounded-3xl sm:border sm:border-white/15">
     <div className="flex h-full flex-col text-sm leading-relaxed">
       <header className="flex items-center gap-3 max-[355px]:gap-1.5 max-[355px]:px-2 border-b border-white/10 bg-panel px-4 pt-[max(.875rem,env(safe-area-inset-top))] pb-3">
-        <span className={`grid size-11 shrink-0 place-items-center rounded-2xl bg-brand text-black ${turns.length>1?'max-[380px]:hidden':''}`}><ChatIcon className="size-6"/></span>
+        <span className={`grid size-11 shrink-0 place-items-center rounded-2xl bg-brand text-black ${turns.length>1?'max-[420px]:hidden':''}`}><ChatIcon className="size-6"/></span>
         <div className="min-w-0 flex-1">
           <h2 id="sales-title" className="text-base leading-6 font-extrabold tracking-tight max-[355px]:text-sm">Japan<span className="text-brand">Stroj</span> · Prodaja</h2>
           <p className="text-xs text-neutral-300">{previous?.mode === 'deepseek' ? 'AI savjetnik · DeepSeek' : previous ? 'Vođena pretraga' : 'Savjetnik za dijelove'}</p>
@@ -167,7 +210,7 @@ export default function SalesChat({open,close,entry}: {open:boolean;close:()=>vo
             {turn === last && turn.result.products.length>1 && <Comparison items={turn.result.products} close={close}
               choose={index=>void send(`Odabir ${index+1} · ${turn.result!.products[index].catalogNumber}`,{choice:index+1})} />}
             {turn === last && turn.result.products.length===1 && turn.result.products.map(part =>
-              <Offer key={part.id} item={part} state={turn.result!.state} close={close} submitted={submitted}
+              <Offer key={part.id} item={part} state={turn.result!.state} close={close} contact={setLead} sent={!!sent}
                 related={(name,id) => void send(`Provjeri dio · ${name}`,{productId:id})} />)}
             {turn !== last && turn.result.products.map(part => <Link key={part.id} onClick={close} href={`/product/${part.id}`}
               className="block text-xs font-semibold text-orange-300 underline underline-offset-4">{part.name} · {part.catalogNumber}</Link>)}
@@ -190,11 +233,17 @@ export default function SalesChat({open,close,entry}: {open:boolean;close:()=>vo
           {showSaved && saved.map((m,i) => <button key={i} className={chip} onClick={() => selectMachine(m)}>{label(m)}</button>)}
           {visibleSuggestions.map(text => <button key={text} className={chip} onClick={() => void send(text)}>{text}</button>)}
         </div>}
-        {last && !pending && !last.result?.products.length && !sent && <RequestButton description={description(previous?.state ?? {})}
-          primary={last.result?.offer} onSubmitted={submitted} className="w-full" />}
+        {last && !pending && !last.result?.products.length && !sent && <Button type="button"
+          variant={last.result?.offer ? 'primary' : 'outline'} className="w-full"
+          onClick={()=>setLead({kind:last.result?.sourcing?'sourcing':'quote',state:previous?.state ?? {}})}>
+          {last.result?.sourcing ? 'Zatraži posebnu nabavku' : 'Zatraži ponudu'}
+        </Button>}
       </div>
       <footer className="border-t border-white/10 bg-panel px-3 pb-[max(.75rem,env(safe-area-inset-bottom))]">
-        {sent && <p role="status" className="pt-3 text-center font-semibold text-emerald-300">Upit je zaprimljen. Prodaja će vam se javiti.</p>}
+        {sent && <p role="status" className="pt-3 text-center font-semibold text-emerald-300">
+          {sent==='order'?'Narudžba je zaprimljena. Prodaja će vas kontaktirati za potvrdu.':'Upit je zaprimljen. Prodaja će vam se javiti.'}
+        </p>}
+        {warning && <p role="alert" className="pt-2 text-amber-200">{warning}</p>}
         <div className="flex flex-wrap items-center justify-between gap-1 px-1 text-xs font-semibold">
           <a href={`tel:${CONTACT_INFO.phoneInternational}`} className="flex min-h-11 items-center gap-1.5 hover:text-brand"><PhoneIcon className="size-4 text-brand"/>Pozovi prodaju</a>
           {cartItemCount > 0 && <Link href="/cart" onClick={close} className="flex min-h-11 items-center gap-1.5 text-orange-300">
@@ -206,8 +255,9 @@ export default function SalesChat({open,close,entry}: {open:boolean;close:()=>vo
             enterKeyHint="send" placeholder={last?.result?.state.awaiting==='quantity' ? 'Npr. 2 komada' : 'Napišite poruku…'} />
           <button aria-label="Pošalji poruku" className="action action-icon action-primary rounded-xl" disabled={pending || !draft.trim()}><ArrowRightIcon className="size-6" /></button>
         </form>
-        <p className="mt-2 px-1 text-[11px] leading-4 text-neutral-400">Poruke može obraditi AI putem OpenRoutera. Kontakt unesite samo u obrazac za ponudu.</p>
+        <p className="mt-2 px-1 text-[11px] leading-4 text-neutral-400">Poruke može obraditi AI putem OpenRoutera. Kontakt i razgovor šaljete prodaji potvrdom obrasca.</p>
       </footer>
     </div>
+    {lead && <ContactForm draft={lead} transcript={transcript(lead)} close={()=>setLead(undefined)} submitted={submitDone} />}
   </dialog>;
 }

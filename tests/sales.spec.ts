@@ -1,5 +1,6 @@
 import { test, expect, type Page } from '@playwright/test';
 import { advance, guided, input, interpretation, question, reply, type State } from '../src/lib/sales/dialogue';
+import { extractContact, salesLead } from '../src/lib/sales/contact';
 import { Availability, type SparePart } from '../src/types';
 
 const part: SparePart = {
@@ -117,7 +118,8 @@ test('uses a separate form for restock contacts and clears the chat on request',
   });
   await page.route('**/api/requests',r=>{
     requests++;
-    expect(r.request().postDataJSON()).toMatchObject({partId:41,kind:'stock',contact:'shop@example.test'});
+    expect(r.request().postDataJSON()).toMatchObject({partId:41,kind:'stock',contact:'shop@example.test',
+      transcript:[{customer:'Filter ulja za Kubota D1105',assistant:expect.stringContaining('nije na stanju')}]});
     return r.fulfill({json:{ok:true}});
   });
   const chat = await openChat(page,320,0);
@@ -132,4 +134,107 @@ test('uses a separate form for restock contacts and clears the chat on request',
   await expect(chat.getByText('Nema na stanju')).toHaveCount(0);
   await page.keyboard.press('Escape');
   await expect(chat).toHaveCount(0);
+});
+
+
+test('identifies contact details and keeps numeric part codes searchable',()=>{
+  expect(extractContact('Kontakt +387 61 123-456')).toBe('+387 61 123-456');
+  expect(extractContact('Zovi 061/123-456')).toBe('061/123-456');
+  expect(extractContact('Odgovor na test@example.test.')).toBe('test@example.test');
+  expect(extractContact('6A320-59930')).toBeUndefined();
+  expect(extractContact('0123456789',true)).toBeUndefined();
+  const missing = reply({code:'XY-204'},{intent:'code'},[],'guided');
+  expect(missing.sourcing).toBeTruthy();
+  expect(reply({selected:part.id,quantity:5},{intent:'buy'},[part],'deepseek').sourcing).toBeTruthy();
+  expect(guided('Možete li nabaviti pumpu?',{}).intent).toBe('sourcing');
+});
+
+test('orders directly after review and records only the confirmed transcript',async({page})=>{
+  const orders:unknown[] = [];
+  await page.route('**/api/requests',r=>{
+    orders.push(r.request().postDataJSON());
+    return r.fulfill({json:{ok:true}});
+  });
+  const chat = await openChat(page,390);
+  await chat.getByText('Filter ulja za Kubota D1105').click();
+  await chat.getByRole('button',{name:'2 komada'}).click();
+  await chat.getByRole('button',{name:'Naruči odmah'}).click();
+  const form = page.getByRole('dialog',{name:'Pregled narudžbe'});
+  await expect(form.getByText('Ukupno 495.00 BAM')).toBeVisible();
+  await form.getByLabel('Telefon ili email').fill('061 123 456');
+  expect(orders).toHaveLength(0);
+  await form.getByRole('button',{name:'Pošalji narudžbu'}).click();
+  await expect(chat.getByText(/Narudžba je zaprimljena/)).toBeVisible();
+  expect(orders).toHaveLength(1);
+  const order = salesLead.parse(orders[0]);
+  expect(order).toMatchObject({kind:'order',contact:'061 123 456',partId:41,quantity:2,unitCents:24750,code:'HH-24'});
+  expect(order.transcript).toHaveLength(2);
+  expect(order.transcript[0].products[0]).toContain('247.50 BAM');
+});
+
+test('prepares a sourcing request with part, model, quantity and optional deadline',async({page})=>{
+  const chat = await openChat(page,320);
+  const sent:unknown[]=[];
+  await page.route('**/api/sales',r=>r.fulfill({json:reply({code:'KM-872',brand:'Kubota',model:'D1105',quantity:3},{intent:'code'},[],'guided')}));
+  await page.route('**/api/requests',r=>{sent.push(r.request().postDataJSON());return r.fulfill({json:{ok:true}});});
+  await chat.getByLabel('Poruka prodaji').fill('3 kom. KM-872 za Kubota D1105');
+  await chat.getByLabel('Poruka prodaji').press('Enter');
+  await chat.getByRole('button',{name:'Zatraži posebnu nabavku'}).click();
+  const form = page.getByRole('dialog',{name:'Posebna nabavka'});
+  await expect(form.getByLabel('Dio ili kataloški broj')).toHaveValue('KM-872');
+  await expect(form.getByLabel('Marka, model stroja ili motor')).toHaveValue('Kubota D1105');
+  await expect(form.getByLabel('Količina')).toHaveValue('3');
+  await form.getByLabel(/Napomena/).fill('Do petka');
+  await form.getByLabel('Telefon ili email').fill('sales@example.test');
+  await form.getByRole('button',{name:'Pošalji upit'}).click();
+  await expect(chat.getByText(/Upit je zaprimljen/)).toBeVisible();
+  expect(salesLead.parse(sent[0])).toMatchObject({kind:'sourcing',quantity:3,part:'KM-872',machine:'Kubota D1105',notes:'Do petka'});
+});
+
+test('intercepts contact in chat before AI, supports cancelling and asks for explicit submission',async({page})=>{
+  const chat=await openChat(page,360);
+  const sent:unknown[]=[];
+  let calls=0;
+  page.on('request',r=>{if (r.url().endsWith('/api/sales')) calls++;});
+  await page.route('**/api/requests',r=>{sent.push(r.request().postDataJSON());return r.fulfill({json:{ok:true}});});
+  const field = chat.getByLabel('Poruka prodaji');
+  await field.fill('Trebam ponudu za motor, sales@example.test');
+  await field.press('Enter');
+  const form=page.getByRole('dialog',{name:'Ponuda'});
+  await expect(form.getByLabel('Telefon ili email')).toHaveValue('sales@example.test');
+  await form.getByRole('button',{name:'Zatvori',exact:true}).click();
+  expect(sent).toHaveLength(0);
+  await field.press('Enter');
+  await form.getByRole('button',{name:'Pošalji upit'}).click();
+  await expect(chat.getByText(/Upit je zaprimljen/)).toBeVisible();
+  expect(calls).toBe(0);
+  const lead = salesLead.parse(sent[0]);
+  expect(lead.transcript[0].customer).toContain('ponudu za motor');
+  expect(lead.transcript[0].customer).not.toContain('@');
+});
+
+test('admin sees conversations in a separate tab and can resolve a customer request',async({page})=>{
+  await page.setViewportSize({width:390,height:800});
+  let done=false;
+  await page.route('**/api/admin/session',r=>r.fulfill({json:{authenticated:true,role:'admin',roleLabel:'Admin',permissions:{canRead:true,canEdit:true,canDelete:true}}}));
+  await page.route('**/api/invoices**',r=>r.fulfill({json:{items:[],total:0,page:1,pageSize:20,hasMore:false}}));
+  await page.route('**/api/admin/overview',r=>r.fulfill({json:{total:1,normal:1,low:0,empty:0,pending:0,openChats:1,requests:[]}}));
+  await page.route('**/api/admin/conversations**',r=>{
+    if (r.request().method()==='PATCH') {
+      expect(r.request().postDataJSON()).toEqual({id:7,done:true});
+      done=true;
+      return r.fulfill({json:{ok:true}});
+    }
+    return r.fulfill({json:{items:[{id:7,kind:'sourcing',contact:'061 123 456',details:'KM-872',stock:null,
+      created_at:'2026-12-28T08:00:00Z',resolved_at:done?'2026-12-28T09:00:00Z':null,
+      transcript:[{customer:'Imate li ovaj dio?',assistant:'Provjerimo nabavku.',products:[]}]}],more:false}});
+  });
+  await page.goto('/admin');
+  await page.getByRole('tab',{name:/Razgovori/}).click();
+  await page.getByText(/Prikaži razgovor/).click();
+  await expect(page.getByText(/Imate li ovaj dio/)).toBeVisible();
+  await expect(page.getByRole('link',{name:'Pozovi kupca'})).toHaveAttribute('href','tel:061123456');
+  await page.getByRole('button',{name:'Označi riješenim'}).click();
+  await expect(page.getByRole('button',{name:'Ponovo otvori'})).toBeVisible();
+  expect(done).toBeTruthy();
 });

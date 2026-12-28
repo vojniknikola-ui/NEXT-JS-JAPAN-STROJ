@@ -3,39 +3,12 @@ import { advance, compact, guided, input, question, reply, type Plan, type State
 import { interpret, sensitive } from '@/lib/sales/deepseek';
 import { findProducts } from '@/lib/sales/catalog';
 
-const clients = new Map<string, {until:number; count:number}>();
-function allowed(request: Request) {
-  const ip = (request.headers.get('x-vercel-forwarded-for') || request.headers.get('x-forwarded-for') || 'local').split(',')[0].trim().slice(0,64);
-  const now = Date.now();
-  const recent = clients.get(ip);
-  if (recent && recent.until > now) return ++recent.count <= 18;
-  if (clients.size >= 4096) {
-    for (const [key,entry] of clients) if (entry.until <= now) clients.delete(key);
-    if (clients.size >= 4096) return false;
-  }
-  clients.set(ip,{until:now+60000,count:1});
-  return true;
-}
+import { limiter, read } from '@/lib/sales/limits';
 
+const allowed = limiter(18);
 function send(body: unknown, status = 200) {
   return Response.json(body, {status,headers:{'Cache-Control':'private, no-store'}});
 }
-async function read(request: Request) {
-  if (Number(request.headers.get('content-length')) > 4096) return;
-  const reader = request.body?.getReader();
-  if (!reader) return;
-  const buffer = new Uint8Array(4096);
-  let offset = 0;
-  while (true) {
-    const {done,value} = await reader.read();
-    if (done) break;
-    if (offset+value.length > buffer.length) { await reader.cancel(); return; }
-    buffer.set(value,offset);
-    offset += value.length;
-  }
-  return JSON.parse(new TextDecoder().decode(buffer.subarray(0,offset)));
-}
-
 export async function POST(request: Request) {
   if (request.headers.get('sec-fetch-site') === 'cross-site' || !request.headers.get('content-type')?.startsWith('application/json'))
     return send({error:'Za razgovor otvorite JapanStroj.'},403);

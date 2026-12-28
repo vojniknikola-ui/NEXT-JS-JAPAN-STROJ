@@ -8,16 +8,9 @@ import type { CartItem, SparePart } from '@/types';
 import { CartIcon, CheckIcon, MinusIcon, PlusIcon } from '@/lib/icons';
 import type { PartData } from '@/components/catalog/ProductCard';
 import PartImage from '@/components/catalog/PartImage';
-import RequestButton from '@/components/shop/RequestButton';
+import type { ContactDraft } from './ContactForm';
+import Button from '@/components/ui/Button';
 import type { State } from '@/lib/sales/dialogue';
-
-export function description(state: State, part?: SparePart, count = state.quantity) {
-  const terms = [state.part,state.detail,state.brand,state.model,state.code].filter(Boolean).join(' ');
-  return [
-    part && [part.name,part.brand,part.model,part.catalogNumber].filter(Boolean).join(' · '),
-    terms && `Upit za ${terms}`, count && `${count} kom.`,
-  ].filter(Boolean).join('\n');
-}
 
 function Complements({part,choose}: {part:SparePart; choose:(name:string,id:number)=>void}) {
   const [items,setItems] = useState<PartData[]>([]);
@@ -44,8 +37,8 @@ function Complements({part,choose}: {part:SparePart; choose:(name:string,id:numb
   </div>;
 }
 
-export default function Offer({item,state,close,submitted,related}: {
-  item:SparePart; state:State; close:()=>void; submitted:()=>void; related:(name:string,id:number)=>void;
+export default function Offer({item,state,close,contact,sent,related}: {
+  item:SparePart; state:State; close:()=>void; contact:(lead:ContactDraft)=>void; sent:boolean; related:(name:string,id:number)=>void;
 }) {
   const {cartItems,isLoaded,addToCart} = useCart();
   const [part,setPart] = useState(item);
@@ -56,7 +49,9 @@ export default function Offer({item,state,close,submitted,related}: {
   const current = cartItems.find(row => row.part.id === part.id)?.quantity ?? 0;
   const remaining = Math.max(0,available(part)-current);
   const priced = orderable(part);
-  const info = description(state,part,quantity);
+  const open = (kind:ContactDraft['kind']) => contact({kind,item:part,state,quantity});
+  const needsSourcing = quantity>available(part);
+  const rate = Number(part.discount ?? 0);
   const change = (value:number) => { setQuantity(value); setError(''); setAdded(false); };
   async function add() {
     if (busy || !isLoaded || quantity > remaining || !priced) return;
@@ -83,10 +78,10 @@ export default function Offer({item,state,close,submitted,related}: {
     } finally { setBusy(false); }
   }
 
-  return <article className="space-y-3 rounded-2xl border border-white/15 bg-panel p-3">
+  return <article className="space-y-3 rounded-2xl border border-white/15 bg-gradient-to-br from-[#252a30] to-[#15181d] p-3 shadow-lg">
     <Link onClick={close} href={`/product/${part.id}`} className="group flex items-center gap-3 rounded-lg">
-      <div className="relative size-[72px] shrink-0 overflow-hidden rounded-lg bg-white">
-        <PartImage src={part.thumbUrl} fallback={part.imageUrl} alt="" sizes="72px" />
+      <div className="relative size-20 shrink-0 overflow-hidden rounded-lg bg-white">
+        <PartImage src={part.thumbUrl} fallback={part.imageUrl} alt="" sizes="80px" />
       </div>
       <div className="min-w-0 flex-1">
         <h3 className="font-bold text-white group-hover:text-brand">{part.name}</h3>
@@ -95,11 +90,18 @@ export default function Offer({item,state,close,submitted,related}: {
       </div>
     </Link>
     <div className="flex flex-wrap items-center justify-between gap-1 border-t border-white/10 pt-2">
-      <p><strong className="text-lg tabular-nums">{priced ? `${unitPrice(part).toFixed(2)} BAM` : 'Na upit'}</strong>
-        {priced && <span className="ml-1 text-xs text-neutral-300">/ kom. s PDV-om</span>}</p>
+      <div>
+        {priced && rate>0 && <div className="mb-1 flex items-center gap-2 text-xs">
+          <del className="text-neutral-300">{Number(part.priceWithVAT).toFixed(2)} BAM</del>
+          <span className="rounded-md bg-orange-300 px-1.5 py-0.5 font-bold text-black">−{rate}%</span>
+        </div>}
+        <strong className="text-xl font-extrabold tabular-nums">{priced ? `${unitPrice(part).toFixed(2)} BAM` : 'Na upit'}</strong>
+        {priced && <span className="ml-1 text-xs text-neutral-300">/ kom. s PDV-om</span>}</div>
       <p className={`text-xs font-semibold ${available(part)?'text-emerald-300':'text-amber-300'}`}>
         {available(part) ? `Na stanju ${available(part)} kom.` : 'Nema na stanju'}</p>
     </div>
+    {!sent && !added && !needsSourcing && priced && remaining>=quantity && !error &&
+      <Button className="w-full" disabled={busy || !isLoaded} onClick={()=>open('order')}>Naruči odmah</Button>}
     {added && current > 0 ? <Link onClick={close} href="/cart" className="action w-full bg-emerald-200 px-2 text-emerald-950">
       <CheckIcon className="size-5" /> Dodano · Pregledaj košaricu
     </Link> : priced && available(part) > 0 && remaining > 0 ? <>
@@ -111,16 +113,21 @@ export default function Offer({item,state,close,submitted,related}: {
           <button className="action action-icon" aria-label="Povećaj količinu" disabled={busy || quantity>=remaining}
             onClick={() => change(quantity+1)}><PlusIcon className="size-4" /></button>
         </div>
-        <button className="action action-primary flex-1 px-2" disabled={busy || !isLoaded || quantity>remaining}
+        <button className="action action-outline flex-1 px-2 max-[355px]:text-xs" disabled={busy || !isLoaded || quantity>remaining}
           onClick={() => void add()}><CartIcon className="size-5" />{busy ? 'Provjera…' : 'Dodaj u košaricu'}</button>
       </div>
-      {quantity > remaining ? <p className="text-xs text-amber-200">Možete dodati još {remaining} kom. Za veću količinu zatražite ponudu.</p>
+      {quantity > remaining ? <p className="text-xs text-amber-200">Možete dodati još {remaining} kom. Provjerite i košaricu.</p>
         : quantity > 1 && <p className="text-right text-sm font-bold text-orange-300">Ukupno {(unitCents(part)*quantity/100).toFixed(2)} BAM</p>}
     </> : current && available(part) ? <Link href="/cart" onClick={close} className="action action-outline w-full">Pregledaj košaricu</Link> : null}
     {added && current > 0 && <Complements part={part} choose={related} />}
     {error && <p role="alert" className="text-sm text-amber-200">{error}</p>}
-    {!available(part) && <RequestButton primary partId={part.id} description={info} stock className="w-full px-2" onSubmitted={submitted} />}
-    {!added && (!priced || !remaining || quantity>remaining || error || state.awaiting === 'code' || state.awaiting === 'none' || state.awaiting === 'confirm') &&
-      <RequestButton partId={part.id} description={info} className="w-full" onSubmitted={submitted} />}
+    {!sent && !added && <>
+      {needsSourcing && <>
+        <Button className="w-full" onClick={()=>open('sourcing')}>Zatraži posebnu nabavku</Button>
+        {!available(part) && <Button variant="outline" className="w-full px-2" onClick={()=>open('stock')}>Obavijesti me kada stigne</Button>}
+      </>}
+      {!needsSourcing && (!priced || !remaining || quantity>remaining || error || ['code','none','confirm'].includes(state.awaiting ?? '')) &&
+        <Button className="w-full" variant={priced ? 'outline' : 'primary'} onClick={()=>open('quote')}>Zatraži ponudu</Button>}
+    </>}
   </article>;
 }

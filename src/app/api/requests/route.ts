@@ -4,16 +4,29 @@ import { db } from '@/db';
 import { ensureRequests } from '@/lib/requests';
 import { requireAdminRole } from '@/lib/auth/adminSession';
 
+import { contactField, salesLead } from '@/lib/sales/contact';
+import { saveConversation } from '@/lib/sales/conversations';
+import { limiter, read } from '@/lib/sales/limits';
+
+const allowed = limiter(10);
 const requestSchema = z.object({
   kind: z.enum(['quote', 'stock']),
   partId: z.number().int().positive().max(2147483647).optional(),
   details: z.string().trim().min(2).max(600),
-  contact: z.string().trim().max(150).refine(v => z.email().safeParse(v).success ||
-    (/^\+?[\d ()/-]+$/.test(v) && v.replace(/\D/g, '').length >= 6)),
+  contact: contactField,
 });
 
 export async function POST(request: Request) {
-  const valid = requestSchema.safeParse(await request.json().catch(() => null));
+  if (request.headers.get('sec-fetch-site') === 'cross-site' || !request.headers.get('content-type')?.startsWith('application/json'))
+    return Response.json({error:'Otvorite obrazac na JapanStroju.'},{status:403});
+  if (!allowed(request)) return Response.json({error:'Pokušajte ponovo za minutu.'},{status:429});
+  const body = await read(request,128*1024).catch(() => null);
+  if (body && typeof body==='object' && 'transcript' in body) {
+    const lead = salesLead.safeParse(body);
+    if (!lead.success) return Response.json({error:'Provjerite kontakt i podatke o dijelu. Nemojte slati lozinke ili ključeve.'},{status:400});
+    return saveConversation(lead.data);
+  }
+  const valid = requestSchema.safeParse(body);
   if (!valid.success || (valid.data.kind === 'stock' && !valid.data.partId)) {
     return Response.json({ error: 'Unesite opis dijela i ispravan telefon ili email.' }, {status: 400});
   }

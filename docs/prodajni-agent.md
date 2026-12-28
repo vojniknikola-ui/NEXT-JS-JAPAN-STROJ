@@ -9,10 +9,18 @@
 5. Kada postoji dodatna ponuda za istu marku i model, kupac nakon dodavanja može provjeriti do dva povezana artikla. Svaki odabir je dobrovoljan.
 6. Bez podudaranja, cijene ili dovoljne zalihe kupac može poslati upit. Ako dio nije na stanju, može tražiti obavijest. Tek potvrda zasebnog obrasca šalje podatke prodajnom timu u pregled upita. Odgovor kupcu daje prodajni tim.
 
+## Narudžbe i posebna nabavka
+
+- Dugme **Naruči odmah** otvara pregled artikla, količine i cijene s PDV-om. **Pošalji narudžbu** ponovo provjerava oznaku, naziv, količinu i cijenu u katalogu. Ako je došlo do promjene, kupac mora provjeriti artikal prije ponovnog slanja. Prodaja se javlja kupcu radi potvrde i dostave. Nema automatske naplate ni skidanja zalihe.
+- Ako artikla nema u katalogu ili nema dovoljne količine, **Zatraži posebnu nabavku** priprema naziv ili broj dijela, model stroja i količinu. Kupac može dodati serijski broj ili željeni rok. Prodaja utvrđuje dobavljivost i cijenu.
+- U administraciji je tab **Razgovori**. Broj na tabu prikazuje otvorene razgovore pri učitavanju pregleda. Filtrirajte po vrsti ili statusu, otvorite prepisku, javite se kupcu i označite razgovor riješenim. Razgovor se može ponovo otvoriti. Status ne briše podatke. Obrasci trgovine izvan chata i dalje se prikazuju u **Katalog i prodaja**.
+- Pristup imaju administrator i urednik. U Vercelu postavite `ADMIN_PASSWORD` i zasebnu tajnu `ADMIN_SESSION_SECRET`. Ako tajna nije postavljena, ključ za sesiju se izvodi iz privatne administratorske lozinke. Dodatne uloge zahtijevaju vlastite lozinke `EDITOR_PASSWORD` i `READ_ONLY_PASSWORD`. Nema ugrađenih lozinki.
+- Tab i obrazac koriste zasebnu tabelu `shop_conversations`. Aplikacija je kreira na prvom pristupu uz postojeću vezu `DATABASE_URL` i pravo kreiranja tabele. Postojeći upiti u `shop_requests` ostaju odvojeni.
+
 ## Aktivacija
 
 - U postavkama projekta na Vercelu postaviti tajnu `OPENROUTER_API_KEY` za željeno okruženje. Preporuka je prvo provjeriti Preview sa zasebnom testnom bazom, pa postaviti ključ i za Production prije objave. Nakon promjene varijabli pokrenuti novi deployment.
-- Server koristi `deepseek/deepseek-v4.1-flash` putem OpenRoutera. Ključ se čita samo na serveru. Nema prefiksa `NEXT_PUBLIC_`. Nikada ga ne unositi u razgovor ili repozitorij.
+- Server koristi `deepseek/deepseek-v4.1-flash-1214` putem OpenRoutera. Ključ se čita samo na serveru. Nema prefiksa `NEXT_PUBLIC_`. Nikada ga ne unositi u razgovor ili repozitorij.
 - Potrebna je postojeća PostgreSQL veza `DATABASE_URL` sa pristupom katalogu i upitima. Za prvi AI zahtjev aplikacija pokušava kreirati tabelu `shop_ai_usage`. Ako aplikacijski korisnik nema pravo kreiranja tabela, administrator može unaprijed izvršiti sljedeću naredbu i dodijeliti aplikaciji prava čitanja, unosa i izmjene brojača.
 
 ```sql
@@ -27,7 +35,7 @@ CREATE TABLE IF NOT EXISTS shop_ai_usage (
 
 ## Podaci i kontrola
 
-`POST /api/sales` prima poruku do 500 znakova i ograničen skup podataka iz prethodnog koraka. OpenRouter dobija poruku i sažetak potreba kupca. Uobičajeni telefonski brojevi, email adrese i pristupni ključevi filtriraju se prije poziva modela. Filter ne prepoznaje sve moguće lične podatke. Kontakt kupca pripada posebnom obrascu za ponudu. Aplikacija ne zapisuje transkript u bazu. Prozor čuva najviše 24 koraka u memoriji do novog razgovora ili osvježenja stranice.
+`POST /api/sales` prima poruku do 500 znakova i ograničen skup podataka iz prethodnog koraka. OpenRouter dobija poruku i sažetak potreba kupca. Uobičajeni telefonski brojevi, email adrese i pristupni ključevi filtriraju se prije poziva modela. Filter ne prepoznaje sve moguće lične podatke. Kontakt kupca pripada posebnom obrascu za ponudu. Prepoznati kontakt iz poruke otvara obrazac za pregled. Bez potvrde se prepiska ne sprema u bazu trgovine. Kupac slanjem obrasca dijeli kontakt i do 24 posljednja koraka razgovora s prodajom. Prikazane artikle i poruke u prepisci tretirajte kao podatke s uređaja kupca. Sažetak narudžbe provjerava server prema katalogu.
 
 DeepSeek bira namjeru, nove podatke za pretragu i vrstu pitanja. Server provjerava format odgovora, postavlja pitanje iz prodajnog scenarija i računa iznose. Model nema pristup bazi, ne određuje cijene i ne može samostalno kreirati narudžbu, poslati poruku ili izmijeniti košaricu.
 
