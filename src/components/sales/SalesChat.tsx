@@ -16,6 +16,7 @@ import { identifyModel, label, type CatalogModel } from '@/lib/machines/director
 import type { Start } from './Storefront';
 import Comparison from './Comparison';
 import Offer from './Offer';
+import Recommendation from './Recommendation';
 
 type Selection = {productId?:number; machine?:CatalogModel; choice?:number; fresh?:boolean};
 type Turn = {text:string; selection:Selection; result?:SalesReply; error?:string};
@@ -53,7 +54,7 @@ export default function SalesChat({open,close,entry}: {open:boolean;close:()=>vo
   const input = useRef<HTMLInputElement>(null);
   const task = useRef<AbortController | null>(null);
   const last = turns.at(-1);
-  const pending = last && !last.error && !last.result;
+  const pending = last && !last.error && (!last.result || !!last.result.research);
   const previous = turns.findLast(t => !!t.result)?.result;
 
   useEffect(() => {
@@ -134,14 +135,24 @@ export default function SalesChat({open,close,entry}: {open:boolean;close:()=>vo
     setDraft('');
     setSent(undefined);
     setWarning('');
-    const timeout = setTimeout(() => controller.abort(),12000);
+    let timeout = setTimeout(() => controller.abort(),15000);
     try {
       const res = await fetch('/api/sales',{method:'POST',headers:{'Content-Type':'application/json'},
         body:JSON.stringify({message:text,productId:selection.productId,choice:selection.choice,
           machine:selection.machine,state:selection.fresh?undefined:previous?.state}),signal:controller.signal});
       const data = await res.json();
       if (!res.ok || !data.message) turn.error = data.error || 'Pokušajte ponovo.';
-      else turn.result = data;
+      else turn.result = data as SalesReply;
+      if (turn.result?.research) {
+        // Show the first reply right away, then replace it with the recommendation.
+        clearTimeout(timeout);
+        timeout = setTimeout(() => controller.abort(),60000);
+        setTurns([...start,{...turn}]);
+        turn.result = await recommendation(turn.result,controller.signal);
+      }
+      // Later replies carry only the numbers. Take links from the earlier recommendation.
+      const known = start.flatMap(t => t.result?.picks ?? []);
+      if (turn.result?.picks) turn.result.picks = turn.result.picks.map(p => p.sources ? p : known.find(k => k.number===p.number) ?? p);
     } catch {
       turn.error = 'Veza je prekinuta. Poruku možete poslati ponovo.';
     } finally {
@@ -151,6 +162,16 @@ export default function SalesChat({open,close,entry}: {open:boolean;close:()=>vo
         setTurns([...start,{...turn}]);
       }
     }
+  }
+  async function recommendation(first:SalesReply,signal:AbortSignal):Promise<SalesReply> {
+    try {
+      const res = await fetch('/api/sales/research',{method:'POST',headers:{'Content-Type':'application/json'},
+        body:JSON.stringify({state:first.state}),signal});
+      const data = await res.json();
+      if (res.ok && data.message) return data;
+    } catch { if (task.current?.signal !== signal) throw new Error('cancelled'); }
+    return {...first,research:false,sourcing:true,offer:true,
+      message:'Pretraga interneta trenutno nije uspjela. Pošaljite upit, a prodaja će pronaći dio i nazvati vas.'};
   }
   function submitDone(kind:Topic) {
     setLead(undefined);
@@ -165,7 +186,8 @@ export default function SalesChat({open,close,entry}: {open:boolean;close:()=>vo
         part.name,part.catalogNumber,part.brand,part.model,
         orderable(part) ? `${unitPrice(part).toFixed(2)} BAM` : 'Cijena na upit',
         `${available(part)} kom. na stanju`,
-      ].filter(Boolean).join(' · ').slice(0,320)) ?? [],
+      ].filter(Boolean).join(' · ').slice(0,320)).concat(t.result.picks?.map(p =>
+        `Preporuka s interneta: ${[p.name,p.brand,p.number].filter(Boolean).join(' ')}`.slice(0,320)) ?? []).slice(0,3) ?? [],
     }));
     if (draft.contact) records.push({customer:draft.message || 'Ostavljen kontakt za odgovor.',
       assistant:'Otvoren obrazac za prodaju.',products:[]});
@@ -207,7 +229,10 @@ export default function SalesChat({open,close,entry}: {open:boolean;close:()=>vo
         {turns.map((turn,i) => <div key={i} ref={i === turns.length-1 ? newest : undefined} className="space-y-3">
           <p className="ml-auto w-fit max-w-[90%] rounded-2xl rounded-tr-sm bg-[#ff913f] px-4 py-2.5 font-medium text-black">{turn.text}</p>
           {turn.result ? <>
-            <p role={turn === last ? 'status' : undefined} className={bubble}>{turn.result.message}</p>
+            <p role={turn === last ? 'status' : undefined} className={bubble}>
+              {turn.result.research && <span className="mr-2 inline-block size-2 animate-pulse rounded-full bg-brand"/>}{turn.result.message}</p>
+            {turn === last && !!turn.result.picks?.length && <Recommendation picks={turn.result.picks} sent={!!sent}
+              order={pick=>setLead({kind:'sourcing',state:turn.result!.state,pick})} />}
             {turn === last && turn.result.products.length>1 && <Comparison items={turn.result.products} close={close}
               choose={index=>void send(`Odabir ${index+1} · ${turn.result!.products[index].catalogNumber}`,{choice:index+1})} />}
             {turn === last && turn.result.products.length===1 && turn.result.products.map(part =>
@@ -234,7 +259,7 @@ export default function SalesChat({open,close,entry}: {open:boolean;close:()=>vo
           {showSaved && saved.map((m,i) => <button key={i} className={chip} onClick={() => selectMachine(m)}>{label(m)}</button>)}
           {visibleSuggestions.map(text => <button key={text} className={chip} onClick={() => void send(text)}>{text}</button>)}
         </div>}
-        {last && !pending && !last.result?.products.length && !sent && <Button type="button"
+        {last && !pending && !last.result?.products.length && !last.result?.picks?.length && !sent && <Button type="button"
           variant={last.result?.offer ? 'primary' : 'outline'} className="w-full"
           onClick={()=>setLead({kind:last.result?.sourcing?'sourcing':'quote',state:previous?.state ?? {}})}>
           {last.result?.sourcing ? 'Zatraži posebnu nabavku' : 'Zatraži ponudu'}
