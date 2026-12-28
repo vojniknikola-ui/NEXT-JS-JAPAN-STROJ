@@ -211,10 +211,50 @@ test('recommends only numbers that the found pages contain',()=>{
   const state:State = {part:'filter ulja',brand:'Kubota',model:'D1105'};
   const picks = verify(found,pages,state);
   expect(picks).toHaveLength(1);
-  expect(picks[0]).toMatchObject({number:'HH160-32093',confirmed:true,alternatives:['WIX 51358'],sources:[{url:'https://parts.example/hh160'}]});
+  expect(picks[0]).toMatchObject({number:'HH160-32093',fit:'confirmed',alternatives:['WIX 51358'],sources:[{url:'https://parts.example/hh160'}]});
   expect(verify(found,[],state)).toEqual([]);
-  expect(verify(found,pages,{...state,model:'D902'})[0].confirmed).toBe(false);
+  expect(verify(found,pages,{...state,model:'D902'}).map(p=>p.number)).toEqual(['1E051-73030']);
   expect(verify({suggestions:[{name:'x',number:'HH160-32093'}]},[{...pages[0],url:'javascript:alert(1)'}],state)).toEqual([]);
+});
+
+test('separates pages that tie a number to the model from pages that tie it to others',()=>{
+  const state:State = {part:'filter ulja',brand:'Kubota',model:'D1105'};
+  const chart = {url:'https://chart.example/oil',title:'Oil filter cross reference chart',content:[
+    '| Kubota HH150-32430 | Z482, D722, D902, D1005, D1105 | WIX 51365 |',
+    '| Kubota HH164-32430 | V1505, V2003, V2203, V2403 | Baldwin B7152 |',
+    '| Kubota HH1J0-32430 | V3300 | Fram PH1 |'].join('\n')};
+  const shop = {url:'https://shop.example/kubota-d1105/oil-filter',title:'Kubota D1105 oil filter',content:'Numbers: HH160-32093, HH164-32430.'};
+  const list = {suggestions:['HH164-32430','HH1J0-32430','HH150-32430','HH160-32093'].map(number => ({name:'filter ulja',brand:'Kubota',number,
+    alternatives:[{brand:'Baldwin',number:'B7152'}]}))};
+  const picks = verify(list,[chart,shop],state);
+  expect(picks.map(p=>[p.number,p.fit])).toEqual([['HH150-32430','confirmed'],['HH160-32093','confirmed'],['HH164-32430','disputed']]);
+  expect(picks[2].sources).toMatchObject([{url:shop.url,fits:'yes'},{url:chart.url,fits:'no'}]);
+  expect(picks.map(p=>p.alternatives)).toEqual([[],[],['Baldwin B7152']]);
+  expect(recommend(state,[picks[2]],[])?.message).toContain('Izvori se ne slažu');
+  const product = {url:'https://shop.example/hh160-32093',title:'Kubota HH160-32093',content:'Fits:\nD722\nD905\nD1105'};
+  expect(verify({suggestions:[list.suggestions[3]]},[product],state)[0].fit).toBe('confirmed');
+  const flat = {url:'https://flat.example/a',title:'Filters',content:`HH164-32430 fits V2203 ${'x '.repeat(400)} D1105 uses HH150-32430`};
+  expect(verify(list,[flat],state).map(p=>p.number)).toEqual(['HH150-32430']);
+});
+
+test('shows one recommendation first and warns when the sources disagree',async({page})=>{
+  const chat = await openChat(page,360);
+  const state:State = {part:'filter ulja',brand:'Kubota',model:'D1105'};
+  const link = (url:string,fits:'yes'|'no') => ({url,title:'x',fits});
+  await page.route('**/api/sales',r=>r.fulfill({json:reply(state,{intent:'search'},[],'guided',true)}));
+  await page.route('**/api/sales/research',r=>r.fulfill({json:recommend(state,[
+    {name:'filter ulja',brand:'Kubota',number:'HH160-32093',fit:'confirmed',sources:[link('https://a.example/','yes')]},
+    {name:'filter ulja',brand:'Kubota',number:'HH164-32430',fit:'disputed',sources:[link('https://a.example/','yes'),link('https://b.example/','no')]},
+  ],[])}));
+  await chat.getByText('Filter ulja za Kubota D1105').click();
+  const list = chat.getByRole('list',{name:'Preporučeni dijelovi'});
+  await expect(list.getByRole('listitem')).toHaveCount(1);
+  await chat.getByRole('button',{name:'Prikaži druge mogućnosti (1)'}).click();
+  await expect(list.getByRole('listitem')).toHaveCount(2);
+  await expect(list).toContainText('Izvori se ne slažu');
+  await expect(list).toContainText('Navodi druge modele: b.example');
+  await chat.getByRole('button',{name:'Naruči HH164-32430'}).click();
+  await expect(page.getByRole('dialog',{name:'Naručite preporučeni dio'}).getByLabel(/Napomena/)).toHaveValue('Provjeriti odgovara li modelu');
 });
 
 test('searches the web first and keeps the recommendation through follow-up questions',()=>{
