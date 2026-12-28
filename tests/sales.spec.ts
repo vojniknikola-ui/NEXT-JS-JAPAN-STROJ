@@ -1,5 +1,7 @@
 import { test, expect, type Page } from '@playwright/test';
-import { advance, guided, input, interpretation, question, reply, searchable, settle, type State } from '../src/lib/sales/dialogue';
+import { advance, guided, input, interpretation, question, recommend, reply, searchable, settle, type State } from '../src/lib/sales/dialogue';
+import { verify } from '../src/lib/sales/research';
+import { readPlan } from '../src/lib/sales/deepseek';
 import { extractContact, salesLead } from '../src/lib/sales/contact';
 import { Availability, type SparePart } from '../src/types';
 
@@ -193,6 +195,91 @@ test('skips the questions on request and reads model output as an answer',()=>{
   expect(settle('Pored pumpe',state,{intent:'other',part:'pumpa'}).part).toBeUndefined();
   const fresh = advance({...state,asked:['code','year'],look:'okrugao',miss:'XY-12'},{intent:'search',part:'pumpa vode'});
   expect([fresh.asked,fresh.look,fresh.miss]).toEqual([undefined,undefined,undefined]);
+});
+
+const pages = [
+  {url:'https://parts.example/hh160',title:'Kubota HH160-32093',content:'Engine oil filter for D1105 and V1505. Replaces 16271-32090. WIX 51358'},
+  {url:'https://parts.example/pump',title:'Water pump 1E051-73030',content:'Pump'},
+];
+const found = {suggestions:[
+  {name:'filter ulja',brand:'Kubota',number:'HH160-32093',alternatives:[{brand:'WIX',number:'51358'},{brand:'Nema',number:'99999'}]},
+  {name:'filter ulja',brand:'Kubota',number:'HH999-11111'},
+  {name:'pumpa vode',number:'1E051-73030'},
+]};
+
+test('recommends only numbers that the found pages contain',()=>{
+  const state:State = {part:'filter ulja',brand:'Kubota',model:'D1105'};
+  const picks = verify(found,pages,state);
+  expect(picks).toHaveLength(1);
+  expect(picks[0]).toMatchObject({number:'HH160-32093',confirmed:true,alternatives:['WIX 51358'],sources:[{url:'https://parts.example/hh160'}]});
+  expect(verify(found,[],state)).toEqual([]);
+  expect(verify(found,pages,{...state,model:'D902'})[0].confirmed).toBe(false);
+  expect(verify({suggestions:[{name:'x',number:'HH160-32093'}]},[{...pages[0],url:'javascript:alert(1)'}],state)).toEqual([]);
+});
+
+test('searches the web first and keeps the recommendation through follow-up questions',()=>{
+  let state:State = {};
+  const step = (message:string) => {
+    state = input.parse(JSON.parse(JSON.stringify({message,state}))).state;
+    const plan = guided(message,state);
+    let result = reply(advance(state,plan),plan,[],'guided',true);
+    if (result.research) result = recommend(result.state,verify(found,pages,result.state),[])!;
+    state = result.state;
+    return result;
+  };
+  expect(step('Filter ulja za Kubota D1105').message).toContain('HH160-32093');
+  for (const message of ['Daj koji bi dio trebao za filter da narucimx','Koji fiilter ulja odgovora za moju kubotu','uzimam prvi','koliko košta'])
+    expect(step(message).picks?.map(p=>p.number)).toEqual(['HH160-32093']);
+  expect(state.part).toBe('filter ulja');
+  expect(step('Posebna nabavka').sourcing).toBeTruthy();
+});
+
+test('ignores questions and impossible years in the description and tolerates typing mistakes',()=>{
+  const steps = talk(['Filter ulja za Kubota D1105','Nemam oznaku','202','Koji fiilter ulja odgovora za moju kubotu']);
+  expect(steps[3].state.year).toBeUndefined();
+  expect(steps[3].state.look).toBeUndefined();
+  expect(steps[3].state.part).toBe('filter ulja');
+  expect(readPlan({intent:'search',part:'filter ulja',detail:'okrugao, 80 mm',model:'XX-1',quantity:'2',ask:'bogus',code:null},'dva filtera ulja',{}))
+    .toEqual({intent:'search',part:'filter ulja',quantity:2});
+});
+
+test('shows a web recommendation and orders it with a phone number',async({page})=>{
+  const chat = await openChat(page,390);
+  const sent:unknown[]=[];
+  const state:State = {part:'filter ulja',brand:'Kubota',model:'D1105',quantity:2};
+  await page.route('**/api/sales',r=>r.fulfill({json:reply(state,{intent:'search'},[],'guided',true)}));
+  await page.route('**/api/sales/research',async r=>{
+    await new Promise(done=>setTimeout(done,600));
+    const asked = r.request().postDataJSON().state as State;
+    return r.fulfill({json:recommend(asked,verify(found,pages,asked),[])});
+  });
+  await page.route('**/api/requests',r=>{sent.push(r.request().postDataJSON());return r.fulfill({json:{ok:true}});});
+  await chat.getByLabel('Poruka prodaji').fill('Koji filter ulja odgovara za Kubotu D1105?');
+  await chat.getByLabel('Poruka prodaji').press('Enter');
+  await expect(chat.getByText(/Tražim na internetu/)).toBeVisible();
+  await expect(chat.getByRole('list',{name:'Preporučeni dijelovi'})).toContainText('Kubota HH160-32093');
+  await expect(chat.getByRole('link',{name:'parts.example'})).toHaveAttribute('rel',/noopener/);
+  await chat.getByRole('button',{name:'Naruči HH160-32093'}).click();
+  const form = page.getByRole('dialog',{name:'Naručite preporučeni dio'});
+  await expect(form.getByLabel('Dio ili kataloški broj')).toHaveValue('filter ulja Kubota HH160-32093');
+  await form.getByLabel('Telefon za potvrdu').fill('kupac@example.test');
+  await form.getByRole('button',{name:'Pošalji narudžbu'}).click();
+  await expect(form.getByRole('alert')).toContainText('broj telefona');
+  await form.getByLabel('Telefon za potvrdu').fill('061 123 456');
+  await form.getByRole('button',{name:'Pošalji narudžbu'}).click();
+  await expect(chat.getByText(/Upit je zaprimljen/)).toBeVisible();
+  const lead = salesLead.parse(sent[0]);
+  expect(lead).toMatchObject({kind:'sourcing',quantity:2,part:'filter ulja Kubota HH160-32093',machine:'Kubota D1105',contact:'061 123 456'});
+  expect(lead.transcript[0].products[0]).toContain('HH160-32093');
+});
+
+test('offers a call when the web search fails',async({page})=>{
+  const chat = await openChat(page,360);
+  await page.route('**/api/sales',r=>r.fulfill({json:reply({part:'filter ulja',brand:'Kubota',model:'D1105'},{intent:'search'},[],'guided',true)}));
+  await page.route('**/api/sales/research',r=>r.fulfill({status:503,json:{error:'x'}}));
+  await chat.getByText('Filter ulja za Kubota D1105').click();
+  await expect(chat.getByText(/trenutno nije uspjela/)).toBeVisible();
+  await expect(chat.getByRole('button',{name:'Zatraži posebnu nabavku'})).toBeVisible();
 });
 
 test('orders directly after review and records only the confirmed transcript',async({page})=>{
