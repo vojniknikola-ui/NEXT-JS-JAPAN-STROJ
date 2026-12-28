@@ -7,8 +7,9 @@
 3. Server vraća do tri aktivna artikla. Kartica prikazuje podatke iz kataloga, fotografiju ako postoji, oznaku, raspoloživu količinu i cijenu s PDV-om nakon popusta. Podudaranje modela nije garancija ugradnje. Kod sumnje kupca se upućuje na provjeru s prodajom.
 4. Kupac bira dio i količinu. Klik na **Dodaj u košaricu** ponovo provjerava cijenu, identitet dijela i ukupnu traženu zalihu, uključujući postojeće komade. Kod promjene cijene potrebna je nova potvrda. U košarici kupac može izraditi predračun ili nastaviti naručivanje putem WhatsAppa ili Vibera.
 5. Kada postoji dodatna ponuda za istu marku i model, kupac nakon dodavanja može provjeriti do dva povezana artikla. Svaki odabir je dobrovoljan.
-6. Kada nema podudaranja, agent prvo pomaže kupcu utvrditi dio, po jedno pitanje: oznaka na starom dijelu, godište stroja, izgled i kvar. Ako kupac ne zna koji mu dio treba, pita gdje se dio nalazi i nudi moguće nazive. Nakon svakog korisnog odgovora ponovo pretražuje katalog. Svako pitanje postavlja jednom. Tek kada nema više pitanja nudi **Zatraži posebnu nabavku**, a odgovori se upisuju u obrazac. Kupac može odmah napisati „posebna nabavka” i preskočiti pitanja.
-7. Bez cijene ili dovoljne zalihe kupac može poslati upit. Ako dio nije na stanju, može tražiti obavijest. Tek potvrda zasebnog obrasca šalje podatke prodajnom timu u pregled upita. Odgovor kupcu daje prodajni tim.
+6. Kada artikla nema u katalogu, a poznati su dio i stroj ili kataloški broj, agent sam pretražuje internet i predlaže najviše tri oznake. Prikazuje se samo oznaka koja doslovno piše na pronađenoj stranici, uz link na izvor i napomenu da li izvor navodi model kupca. Ako je ista oznaka u katalogu, nudi se artikal iz kataloga. **Naruči ovaj dio** traži broj telefona. Prodaja poziva kupca i potvrđuje da dio odgovara, cijenu i rok. Agent ne navodi cijene s interneta.
+7. Kada ni pretraga ne pomogne, agent pomaže kupcu utvrditi dio, po jedno pitanje: oznaka na starom dijelu, godište stroja, izgled i kvar. Ako kupac ne zna koji mu dio treba, pita gdje se dio nalazi i nudi moguće nazive. Nakon svakog korisnog odgovora ponovo pretražuje katalog. Svako pitanje postavlja jednom. Tek kada nema više pitanja nudi **Zatraži posebnu nabavku**, a odgovori se upisuju u obrazac. Kupac može odmah napisati „posebna nabavka” i preskočiti pitanja.
+8. Bez cijene ili dovoljne zalihe kupac može poslati upit. Ako dio nije na stanju, može tražiti obavijest. Tek potvrda zasebnog obrasca šalje podatke prodajnom timu u pregled upita. Odgovor kupcu daje prodajni tim.
 
 ## Narudžbe i posebna nabavka
 
@@ -32,7 +33,8 @@ CREATE TABLE IF NOT EXISTS shop_ai_usage (
 ```
 
 - `SALES_AI_DAILY_LIMIT` je izborni broj pokušaja po UTC danu i bazi. Podrazumijevano je 300. Vrijednost 0 isključuje AI pozive. Brojač je zajednički ako Preview i Production koriste istu bazu. To je ograničenje broja pokušaja, a novčani limit se može postaviti za ključ kod OpenRoutera.
-- Chat koristi dodatno lokalno ograničenje od 18 poruka u minuti po IP adresi i instanci servera. Bez ključa, nakon isteka 5,5 sekundi na pozivu modela, kod greške ili iscrpljenog limita aktivira se vođena pretraga. Ako katalog nije dostupan, agent javlja da provjera nije uspjela.
+- `SALES_RESEARCH_DAILY_LIMIT` je izborni dnevni broj pretraga interneta. Podrazumijevano je 100, a vrijednost 0 ih isključuje. Pretraga se naplaćuje kod OpenRoutera uz cijenu modela. Pronađene preporuke čuvaju se 30 dana u tabeli `shop_part_research`, pa se isti upit ne plaća ponovo. OpenRouteru se šalju samo podaci o dijelu i stroju.
+- Chat koristi dodatno lokalno ograničenje od 18 poruka u minuti po IP adresi i instanci servera. Bez ključa, nakon isteka 7,5 sekundi na pozivu modela, kod greške ili iscrpljenog limita aktivira se vođena pretraga. Ako katalog nije dostupan, agent javlja da provjera nije uspjela.
 
 ## Podaci i kontrola
 
