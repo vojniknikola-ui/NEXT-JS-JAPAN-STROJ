@@ -1,5 +1,8 @@
 'use client';
 
+import { useRouter } from 'next/navigation';
+import MachinePicker from '@/components/machines/MachinePicker';
+import { label, machineKey, canonicalBrand } from '@/lib/machines/directory';
 import { useState } from 'react';
 import Link from 'next/link';
 import Button from '@/components/ui/Button';
@@ -13,6 +16,7 @@ const empty = {brand:'', model:'', engine:''};
 const nameOf = (item: Machine) => [item.brand,item.model,item.engine].filter(Boolean).join(' ');
 
 export default function ShopTools({home = false, query = ''}: {home?: boolean; query?: string}) {
+  const router = useRouter();
   const [open,setOpen] = useState(false);
   const [list,setList] = useState<Machine[]>([]);
   const [machine,setMachine] = useState<Machine>(empty);
@@ -40,15 +44,13 @@ export default function ShopTools({home = false, query = ''}: {home?: boolean; q
       : 'mb-5 flex flex-wrap items-center gap-2'}>
     {home && <div>
       <h2 className="text-lg font-bold sm:text-xl">Koji stroj koristite?</h2>
-      <p className="mt-1 text-sm text-neutral-300">Sačuvajte oznaku modela ili motora za bržu pretragu.</p>
+      <p className="mt-1 text-sm text-neutral-300">Odaberite model ili motor s liste ili sačuvajte svoj stroj.</p>
     </div>}
     <div className="flex w-full flex-wrap gap-2 sm:w-auto">
-      <Button variant="outline" onClick={show} className="flex-auto px-3 text-[13px] sm:px-4 sm:text-sm">
-        <svg aria-hidden="true" className="size-5 text-brand" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round">
-          <path d="M3 14V6h7l3 5h4v3M3 10h8M17 14l-2-9 3-1 4 10M20 14h3v4h-4l-1-2Z"/><rect x="1.5" y="14" width="14" height="6" rx="3"/><path d="M5 17h7"/>
-        </svg>Moji strojevi
-      </Button>
-      <RequestButton description={query} primary={home} className="flex-auto px-3 text-[13px] sm:px-4 sm:text-sm" />
+      <MachinePicker title="Odaberi stroj" className="action action-primary flex-auto px-3 text-[13px] sm:text-sm"
+        choose={m => router.push(`/catalog?q=${encodeURIComponent(label(m))}`)} />
+      <Button variant="outline" onClick={show} className="flex-auto px-3 text-[13px] sm:text-sm">Moji strojevi</Button>
+      <RequestButton description={query} className="flex-auto px-3 text-[13px] sm:text-sm" />
     </div>
     {open && <Modal isOpen title="Moji strojevi" onClose={() => setOpen(false)}>
       <p className="mb-4 text-sm text-neutral-300">Strojevi se čuvaju u ovom pregledniku. Pretraga po modelu ili motoru pomaže pri odabiru. Prije kupovine provjerite kataloški broj.</p>
@@ -68,11 +70,17 @@ export default function ShopTools({home = false, query = ''}: {home?: boolean; q
       </div>)}
       <form className="space-y-3" onSubmit={e => {
         e.preventDefault();
-        const item = {brand: machine.brand.trim(), model: machine.model.trim(), engine: machine.engine.trim()};
+        const item = {brand: canonicalBrand(machine.brand), model: machine.model.trim(), engine: machine.engine.trim()};
         if (!item.brand || !item.model) return setError('Unesite marku i model.');
-        if (list.some(m => nameOf(m).toLowerCase() === nameOf(item).toLowerCase())) return setError('Ovaj stroj je već sačuvan.');
+        if (list.some(m => machineKey(nameOf({...m,brand:canonicalBrand(m.brand)})) === machineKey(nameOf(item)))) return setError('Ovaj stroj je već sačuvan.');
         save([item,...list]);
       }}>
+        <div className="flex flex-wrap gap-2">
+          <MachinePicker only="machine" title="Izaberi model" className="action action-outline flex-auto px-2 text-xs"
+            choose={m => { setMachine({...machine,brand:m.brand,model:m.model}); setError(''); }} />
+          <MachinePicker only="engine" title="Izaberi motor" className="action action-outline flex-auto px-2 text-xs"
+            choose={m => { setMachine({...machine,engine:m.model}); setError(''); }} />
+        </div>
         {(['brand','model','engine'] as const).map((field,i) => <label key={field} className="block text-sm font-semibold">
           {['Marka','Model','Motor (opcionalno)'][i]}
           <input className="mt-1 block w-full rounded-lg border border-white/15 bg-shell p-3 text-base font-normal"

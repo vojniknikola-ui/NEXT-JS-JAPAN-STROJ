@@ -20,7 +20,7 @@ test('remembers the part, asks one question at a time and calculates a discounte
   };
   expect(step('Tražim filter').state.awaiting).toBe('filter');
   expect(step('Ulja').state.awaiting).toBe('model');
-  expect(step('Kubota D1105').state).toMatchObject({part:'filter ulja',brand:'kubota',model:'D1105',awaiting:'quantity'});
+  expect(step('Kubota D1105').state).toMatchObject({part:'filter ulja',brand:'Kubota',model:'D1105',awaiting:'quantity'});
   expect(step('Trebam dva komada').message).toContain('495.00 BAM');
   expect(step('4 komada').message).toContain('Na stanju je 3');
   expect(step('Zatraži ponudu').offer).toBeTruthy();

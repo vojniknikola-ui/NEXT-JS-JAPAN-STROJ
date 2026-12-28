@@ -15,6 +15,19 @@ export default function Overview({canEdit, updating}: {canEdit: boolean; updatin
   const [revision, setRevision] = useState(0);
   const [data, setData] = useState<OverviewData>();
   const [failed,setFailed] = useState(false);
+  const [testing,setTesting] = useState(false);
+  const [diagnosis,setDiagnosis] = useState<{ok:boolean;message:string}>();
+  async function testAgent() {
+    setTesting(true);
+    setDiagnosis(undefined);
+    try {
+      const response = await fetch('/api/admin/assistant',{method:'POST',headers:{'X-JapanStroj-Test':'assistant'},signal:AbortSignal.timeout(12000)});
+      if (!response.ok) throw new Error();
+      setDiagnosis(await response.json());
+    } catch {
+      setDiagnosis({ok:false,message:'Provjera nije završena. Provjerite vezu i prijavu u administraciju.'});
+    } finally { setTesting(false); }
+  }
   const [busy,setBusy] = useState(false);
   useEffect(() => {
     if (updating) return;
@@ -58,12 +71,28 @@ export default function Overview({canEdit, updating}: {canEdit: boolean; updatin
         style={{width:`${100*n/(data.total || 1)}%`}} />)}
     </div>
     <p className="mt-2 text-xs text-neutral-300">Stanje iznad 3 komada · {data.normal} artikala</p>
-    {data.assistant && <p className="mt-4 rounded-lg border border-white/10 bg-shell p-3 text-sm text-neutral-300">
-      <strong className="mr-2 text-white">Prodajni agent</strong>
-      {data.assistant.configured && data.assistant.dailyLimit > 0
-        ? `OpenRouter ključ postavljen · ${data.assistant.model} · do ${data.assistant.dailyLimit} poziva dnevno`
-        : 'Vođena pretraga · provjerite OPENROUTER_API_KEY i dnevni limit na Vercelu'}
-    </p>}
+    {data.assistant && <section aria-label="Prodajni agent" className="mt-4 rounded-xl border border-white/10 bg-shell p-4 text-sm">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="min-w-0 flex-1 basis-52">
+          <h3 className="font-semibold text-white">Prodajni agent · DeepSeek</h3>
+          <p className="mt-1 text-xs leading-5 text-neutral-300">
+            {!data.assistant.configured ? 'Vođena pretraga · nedostaje OPENROUTER_API_KEY' :
+              !data.assistant.dailyLimit ? 'AI pozivi su isključeni' :
+              `Ključ je postavljen · do ${data.assistant.dailyLimit} pokušaja dnevno`}
+          </p>
+        </div>
+        {canEdit && <Button type="button" variant="outline" onClick={testAgent} disabled={testing}>
+          {testing ? 'Provjeravam…' : 'Provjeri vezu'}</Button>}
+      </div>
+      {diagnosis && <p role="status" className={`mt-3 text-sm ${diagnosis.ok ? 'text-emerald-300' : 'text-amber-200'}`}>{diagnosis.message}</p>}
+      {canEdit && <details className="mt-3 text-xs leading-5 text-neutral-300">
+        <summary className="cursor-pointer text-orange-300">Kako aktivirati asistenta?</summary>
+        <p className="mt-2">Na Vercelu dodajte tajnu <code>OPENROUTER_API_KEY</code> za željeno okruženje i pokrenite Redeploy. Ključ unosite samo na Vercelu.</p>
+        <p className="mt-1">Provjera koristi do jedan AI poziv s primjerom izmišljenog upita, bez podataka kupaca.</p>
+        <a className="mr-4 inline-block py-2 font-semibold underline" href="https://openrouter.ai/settings/keys" target="_blank" rel="noopener noreferrer">OpenRouter ključevi</a>
+        <a className="inline-block py-2 font-semibold underline" href="https://vercel.com/vojniknikola-uis-projects/next-js-japan-stroj/settings/environment-variables" target="_blank" rel="noopener noreferrer">Vercel postavke</a>
+      </details>}
+    </section>}
     <details className="mt-4 border-t border-white/10">
       <summary className="cursor-pointer pt-4 font-semibold text-orange-300">Ponude i obavijesti o zalihama ({data.pending})</summary>
       <div className="mt-3 flex flex-wrap items-center justify-between gap-3">

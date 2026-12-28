@@ -4,6 +4,7 @@ import React, { useState, useEffect, useMemo, useCallback, useRef, useDeferredVa
 import { useSearchParams } from 'next/navigation';
 import { useBrands } from '@/lib/hooks/useBrands';
 import ShopTools from '@/components/shop/ShopTools';
+import { AskSales } from '@/components/sales/Storefront';
 import RequestButton from '@/components/shop/RequestButton';
 import Button from '@/components/ui/Button';
 import ProductCard, { type PartData } from '@/components/catalog/ProductCard';
@@ -403,6 +404,7 @@ function Catalog() {
                 <p className="mb-6 text-sm text-neutral-300">Promijenite pojam za pretragu ili uklonite neki od filtera.</p>
                 <div className="flex flex-wrap justify-center gap-3">
                   <Button onClick={clearFilters}>Prikaži sve dijelove</Button>
+                  <AskSales query={searchQuery} />
                   <RequestButton description={searchQuery} />
                 </div>
               </div>

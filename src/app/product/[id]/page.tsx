@@ -13,6 +13,7 @@ import { useCart } from '@/lib/hooks/useCart';
 import ProductCard, { type PartData } from '@/components/catalog/ProductCard';
 import { available, orderable, unitPrice } from '@/lib/pricing';
 import { origin } from '@/lib/parts/origin';
+import { AskSales } from '@/components/sales/Storefront';
 import RequestButton from '@/components/shop/RequestButton';
 import { WatchButton } from '@/components/shop/StockWatch';
 import { useToast } from '@/components/ui/ToastProvider';
@@ -430,6 +431,7 @@ export default function ProductDetailPage() {
                           <><CartIcon className="size-5" /> Dodaj u košaricu</>}
                       </Button>}
                   </div>
+                  <AskSales product={{id:product.id,name:product.name,catalogNumber:product.catalogNumber}} />
                   {!inStock && <WatchButton id={product.id} />}
                   {(!inStock || orderable(product)) && <RequestButton description={description || product.name} partId={product.id} className="mt-2 w-full" />}
                 </div>

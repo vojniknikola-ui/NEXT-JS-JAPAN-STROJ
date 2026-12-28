@@ -31,6 +31,14 @@ CREATE TABLE IF NOT EXISTS shop_ai_usage (
 
 DeepSeek bira namjeru, nove podatke za pretragu i vrstu pitanja. Server provjerava format odgovora, postavlja pitanje iz prodajnog scenarija i računa iznose. Model nema pristup bazi, ne određuje cijene i ne može samostalno kreirati narudžbu, poslati poruku ili izmijeniti košaricu.
 
+## Popis modela i provjera veze
+
+Kupac može odabrati [stroj ili motor](strojevi.md), zatim tražiti dio. Kada postoji više rezultata, može ih uporediti i odabrati po oznaci. Prethodni korak vraća prikaz ranijeg dijela razgovora. Stavke u košarici ostaju sačuvane.
+
+1. Na [OpenRouteru](https://openrouter.ai/settings/keys) napravite namjenski ključ s ograničenjem potrošnje.
+2. U [postavkama Vercela](https://vercel.com/vojniknikola-uis-projects/next-js-japan-stroj/settings/environment-variables) dodajte `OPENROUTER_API_KEY` kao **Secret** za željeno okruženje. Sačuvajte i ponovite objavu preko **Redeploy**.
+3. U administraciji prijavljeni administrator ili urednik može u odjeljku **Prodajni agent** pritisnuti **Provjeri vezu**. Provjera obavlja najviše jedan poziv iz dnevnog limita. Koristi fiksni testni upit i ne šalje podatke kupaca. Uspješna provjera traži da model prepozna naziv dijela, D1105 i dva komada. Kod problema se prikazuje uputa za ključ, kredit, dozvole, limit ili dostupnost usluge.
+
 ## Provjera prije objave
 
 - Administrativni pregled prikazuje da li je ključ postavljen. To potvrđuje prisustvo postavke. Za provjeru poziva napisati „Trebam dva filtera ulja za Kubotu D1105”. Nakon uspješnog odgovora modela u zaglavlju razgovora piše **AI savjetnik · DeepSeek**. U rezervnom režimu piše **Vođena pretraga**.

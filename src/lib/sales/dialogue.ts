@@ -1,3 +1,4 @@
+import { mentionedMachine, canonicalBrand, identifyModel } from '../machines/directory';
 import { z } from 'zod';
 import type { SparePart } from '@/types';
 import { available, orderable, unitCents, FREE_SHIPPING } from '../pricing';
@@ -12,7 +13,9 @@ const context = z.object({
 }).partial();
 export const input = z.object({
   message: z.string().trim().min(1).max(500), state: context.default({}), productId: id.optional(),
-}).strict();
+  machine: z.object({brand:field,model:field}).optional(), choice:z.number().int().min(1).max(3).optional(),
+}).strict().refine(data => [data.machine,data.choice,data.productId].filter(Boolean).length<=1
+  && (!data.choice || !!data.state.ids?.[data.choice-1]));
 
 export const interpretation = z.object({
   ...z.object(slots).partial().shape,
@@ -37,8 +40,10 @@ const fillers = /^(a|i|ili|na|u|za|od|je|su|sa|s|iz|da|li|se|mi|moj\w*|imam|imam
 const numbers: Record<string,number> = {jedan:1,jedna:1,jednu:1,dva:2,dvije:2,tri:3,cetiri:4,pet:5};
 
 export function guided(message: string, state: State): Plan {
-  const text = normalize(message);
+  const known = mentionedMachine(message);
+  const text = normalize(known ? message.slice(0,known.start)+' '+message.slice(known.end) : message);
   const plan: Plan = {intent: 'search'};
+  if (known) { plan.brand=known.machine.brand; plan.model=known.machine.model; }
   if (/\b(prodava\w*|prodajom|agent\w*|covjek\w*|kontakt\w*|poziv|telefon\w*)\b/.test(text)) return {intent:'human'};
   if (/ne znam|nemam (?:broj|oznak|model|sifru|katalo)|nisam siguran/.test(text)) return {intent:'unknown'};
   if ((state.awaiting === 'side' || state.awaiting === 'size') && field.safeParse(message).success
@@ -63,15 +68,19 @@ export function guided(message: string, state: State): Plan {
     else plan.quantity = value;
   }
   const brand = text.match(brands)?.[0];
-  if (brand) plan.brand = /^[ck]ubot/.test(brand) ? 'kubota' : brand.replace('yanmara','yanmar');
+  if (!known && brand) plan.brand = /^[ck]ubot/.test(brand) ? 'kubota' : brand.replace('yanmara','yanmar');
   const words = text.replace(brands,' ').replace(qty?.[0] ?? '', ' ').match(/[a-z0-9]+(?:[-./][a-z0-9]+)*/g) ?? [];
   const token = words.find(w => w.length >= 3 && /\d/.test(w));
-  if (token) {
+  const bare = !known && !brand && plan.intent!=='code' && state.awaiting!=='code' && token ? identifyModel(token) : undefined;
+  if (bare) {
+    plan.model = bare.model;
+    if (!state.brand) plan.brand = bare.brand;
+  } else if (token) {
     if (plan.intent === 'code' || (state.awaiting === 'code' && !brand) ||
       (/^\d+$/.test(token) && !brand && state.awaiting !== 'model') ||
       (token.includes('-') && state.awaiting !== 'model' && !brand)) plan.code = token.toUpperCase();
     else plan.model = token.toUpperCase();
-  } else if (state.awaiting === 'code' && /^[A-Za-z0-9./_-]{2,40}$/.test(message)) plan.code = message;
+  } else if (!known && state.awaiting === 'code' && /^[A-Za-z0-9./_-]{2,40}$/.test(message)) plan.code = message;
   if (['shipping','unknown','human'].includes(plan.intent)) return plan;
   if (state.awaiting === 'code' && plan.code) return plan;
   const names = words.filter(w => !fillers.test(w) && w !== token && !/^\d+$/.test(w))
@@ -84,6 +93,7 @@ export function guided(message: string, state: State): Plan {
 
 export function advance(state: State, plan: Plan, productId?: number): State {
   if (productId) return {selected:productId,quantity:plan.quantity};
+  if (['shipping','human','other'].includes(plan.intent) && !plan.reset) return state;
   const prev = plan.reset ? {} : state;
   const next: State = {...prev, ids: [], awaiting:'none'};
   const refinement = prev.awaiting === 'filter' || prev.awaiting === 'pump';
@@ -97,7 +107,7 @@ export function advance(state: State, plan: Plan, productId?: number): State {
     next.code = undefined;
   }
   if (plan.brand && prev.brand && compact(plan.brand) !== compact(prev.brand)) next.model = undefined;
-  if (plan.brand) next.brand = plan.brand;
+  if (plan.brand) next.brand = canonicalBrand(plan.brand);
   if (plan.model) next.model = plan.model;
   if (plan.detail) next.detail = plan.detail;
   if ((plan.model || plan.brand) && plan.intent !== 'fit') delete next.code;
@@ -137,8 +147,9 @@ export function question(state: State, plan: Plan): keyof typeof prompts | undef
 }
 
 export function reply(state: State, plan: Plan, products: SparePart[], mode: SalesReply['mode']): SalesReply {
+  const sideQuestion = ['shipping','human','other'].includes(plan.intent);
   const answer = (message: string, awaiting: State['awaiting'] = 'none', suggestions: string[] = [], offer = false): SalesReply =>
-    ({state: {...state, awaiting, ids:products.map(p => p.id)}, message, suggestions, products, mode, offer});
+    ({state: sideQuestion ? state : {...state, awaiting, ids:products.map(p => p.id)}, message, suggestions, products, mode, offer});
   if (plan.intent === 'human') return answer('Možete odmah nazvati prodaju ili ostaviti upit. Kontakt upišite u obrazac za ponudu.', 'none', [], true);
   if (plan.intent === 'unknown') return answer('Na starom dijelu potražite utisnutu oznaku ili naljepnicu. Ako je ne možete očitati, u upitu opišite stroj i gdje se dio ugrađuje. Prodaja će pomoći s provjerom.', 'code', [], true);
   if (plan.intent === 'other') return answer('Mogu pomoći s izborom i kupovinom rezervnih dijelova. '+prompts.part,'part',chips.part);
@@ -146,16 +157,17 @@ export function reply(state: State, plan: Plan, products: SparePart[], mode: Sal
   const ask = question(state, plan);
   if (ask) return answer(prompts[ask],ask,chips[ask],plan.intent==='quote');
   if (!state.part && state.model && !state.code && !state.selected)
-    return answer('Koji dio za ovaj stroj trebate?', 'part', ['Filter ulja','Filter zraka','Pumpa'],plan.intent==='quote');
+    return answer(`Koji dio trebate za ${[state.brand,state.model].filter(Boolean).join(' ')}?`, 'part', ['Filter ulja','Filter zraka','Pumpa'],plan.intent==='quote');
   if (!products.length) return answer('U katalogu nema tačnog podudaranja. Provjerite oznaku dijela ili pošaljite podatke prodaji da provjeri nabavku.', 'code', ['Nemam oznaku'], true);
   if (plan.intent === 'fit') return answer('Sama oznaka modela nije dovoljna za potvrdu ugradnje. Uporedite kataloški broj sa starim dijelom ili zatražite provjeru prodaje.', 'code',['Nemam oznaku'],true);
-  if (products.length > 1) return answer('Pogledajte ove mogućnosti i uporedite oznake. Koji dio želite da izdvojim?', 'choice', ['Prvi','Drugi','Treći'].slice(0,products.length),plan.intent==='quote');
+  if (products.length > 1) return answer('Pogledajte ove mogućnosti i uporedite oznake. Koji dio želite da izdvojim?', 'choice', [],plan.intent==='quote');
   const [part] = products;
   const caution = state.code ? 'Provjerite i model stroja.' : 'Uporedite oznaku sa starim dijelom.';
   if (!available(part)) return answer('Ovaj dio trenutno nije na stanju. Želite li obavijest kad stigne ili ponudu za nabavku?', 'none',[],true);
   if (!orderable(part) || plan.intent === 'quote') return answer('Pripremio sam podatke za prodaju. Pregledajte upit, unesite kontakt i pošaljite ga za ponudu.', 'none',[],true);
   if ((state.quantity ?? 1) > available(part)) return answer(`Na stanju je ${available(part)} kom. Za traženu količinu možete zatražiti ponudu ili smanjiti broj komada.`,'quantity',[],true);
-  if (!state.quantity && plan.intent !== 'buy') return answer(`${caution} Koliko komada trebate?`,'quantity',['1 komad','2 komada','Trebam ponudu']);
+  if (!state.quantity && plan.intent !== 'buy') return answer(`${caution} Koliko komada trebate?`,'quantity',
+    available(part)>1 ? ['1 komad','2 komada','Trebam ponudu'] : ['1 komad','Trebam ponudu']);
   const n = state.quantity ?? 1;
   return answer(`Za ${n} kom. iznos je ${(unitCents(part)*n/100).toFixed(2)} BAM s PDV-om, bez dostave. Ako oznaka odgovara, dodajte dio u košaricu.`,'confirm',[],true);
 }

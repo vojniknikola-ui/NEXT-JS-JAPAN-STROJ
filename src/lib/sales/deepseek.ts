@@ -43,13 +43,20 @@ export function sensitive(value: string) {
   return /@|https?:|www\.|sk-[a-z0-9-]{8,}|bearer\s|(?:\+?\d[\s()./-]*){8,}|\b(?:adresa|stanujem|zovem se|moje ime|telefon mi|lozinka|password)\b/i.test(value);
 }
 
-export async function interpret(message: string, state: State, signal: AbortSignal): Promise<Plan | undefined> {
+async function requestPlan(message: string, state: State, signal: AbortSignal): Promise<{plan?: Plan; error?: string}> {
   const key = process.env.OPENROUTER_API_KEY?.trim();
   const context = {part:state.part,detail:state.detail,brand:state.brand,model:state.model,code:state.code,quantity:state.quantity,
     awaiting:state.awaiting, options:state.ids?.length, selected:Boolean(state.selected)};
-  if (!key || sensitive(message) || sensitive(JSON.stringify(context))) return;
+  if (!key) return {error:'Ključ OPENROUTER_API_KEY nije postavljen za ovu verziju aplikacije.'};
+  if (!dailyLimit) return {error:'AI pozivi su isključeni. Provjerite SALES_AI_DAILY_LIMIT.'};
+  if (sensitive(message) || sensitive(JSON.stringify(context))) return {error:'Koristite samo oznake dijelova i strojeva.'};
   try {
-    if (!(await reserve()) || signal.aborted) return;
+    if (!(await reserve())) return {error:'Dostignut je dnevni limit AI poziva ove trgovine.'};
+  } catch {
+    return {error:'Nije dostupan brojač AI poziva. Provjerite vezu s bazom i tabelu shop_ai_usage.'};
+  }
+  const invalid = {error:'DeepSeek nije vratio ispravan plan pretrage. Pokušajte ponovo.'};
+  try {
     const response = await fetch('https://openrouter.ai/api/v1/chat/completions',{
       method:'POST', cache:'no-store', signal:AbortSignal.any([signal,AbortSignal.timeout(5500)]),
       headers:{'Authorization':`Bearer ${key}`,'Content-Type':'application/json','X-OpenRouter-Title':'JapanStroj'},
@@ -59,17 +66,41 @@ export async function interpret(message: string, state: State, signal: AbortSign
         messages:[{role:'system',content:instructions},{role:'user',content:JSON.stringify({context,message})}],
       }),
     });
-    if (!response.ok) return;
-    const content = (await response.json()).choices?.[0]?.message?.content;
-    if (typeof content !== 'string' || content.length > 3000) return;
-    const plan = interpretation.parse(JSON.parse(content));
-    for (const identifier of [plan.model,plan.code,plan.detail]) {
-      if (identifier && (!compact(identifier) || !compact(message).includes(compact(identifier)))) return;
+    if (!response.ok) {
+      const errors: Record<number,string> = {
+        401:'OpenRouter nije prihvatio ključ. Provjerite je li važeći i ponovite objavu nakon izmjene.',
+        402:'Provjerite raspoloživi kredit i limit ključa na OpenRouteru.',
+        403:'OpenRouter je odbio pristup. Provjerite dozvole za model.',
+        404:'Model ili pružalac usluge trenutno nije dostupan s ovim postavkama.',
+        429:'OpenRouter je ograničio broj poziva. Pokušajte kasnije.',
+      };
+      return {error:errors[response.status] ?? 'OpenRouter trenutno ne može obraditi poziv. Pokušajte ponovo.'};
     }
-    if (plan.choice && !(state.ids ?? [])[plan.choice-1]) return;
-    return plan;
-  } catch {
-    // Fail closed on quota/storage errors. The local assistant can still use the catalog.
-    return;
+    const content = (await response.json()).choices?.[0]?.message?.content;
+    if (typeof content !== 'string' || content.length > 3000) return invalid;
+    const parsed = interpretation.safeParse(JSON.parse(content));
+    if (!parsed.success) return invalid;
+    const plan = parsed.data;
+    for (const identifier of [plan.model,plan.code,plan.detail]) {
+      if (identifier && (!compact(identifier) || !compact(message).includes(compact(identifier)))) return invalid;
+    }
+    if (plan.choice && !(state.ids ?? [])[plan.choice-1]) return invalid;
+    return {plan};
+  } catch (error) {
+    if (error instanceof SyntaxError) return invalid;
+    return {error:'Nema odgovora iz OpenRoutera. Pokušajte ponovo za nekoliko trenutaka.'};
   }
+}
+
+export async function interpret(message: string, state: State, signal: AbortSignal) {
+  return (await requestPlan(message,state,signal)).plan;
+}
+
+export async function checkAssistant(signal: AbortSignal) {
+  const result = await requestPlan('Trebam dva filtera ulja za Kubotu D1105',{},signal);
+  if (result.error) return {ok:false,message:result.error};
+  const plan = result.plan;
+  if (plan?.quantity !== 2 || compact(plan.model || '') !== 'd1105' || !plan.part)
+    return {ok:false,message:'DeepSeek je odgovorio, ali nije tačno prepoznao testni upit. Ponovite provjeru.'};
+  return {ok:true,message:'DeepSeek je prepoznao dio, model D1105 i količinu od dva komada.'};
 }

@@ -1,3 +1,5 @@
+import { exactMachine } from '@/lib/machines/directory';
+import { machineCondition } from '@/lib/machines/condition';
 import { origin } from '@/lib/parts/origin';
 import { db } from "@/db";
 import { parts, categories, partImages } from "@/db/schema";
@@ -204,7 +206,11 @@ export async function GET(req: Request) {
       `
       : sql<number>`0`;
 
-    if (q) {
+    const selectedMachine = q && status === 'active' ? exactMachine(q) : undefined;
+    if (selectedMachine) {
+      const condition = machineCondition(selectedMachine.brand,selectedMachine.model);
+      if (condition) where.push(condition);
+    } else if (q) {
       const fullQueryFilter = or(
         ilike(parts.title, `%${q}%`),
         ilike(parts.brand, `%${q}%`),

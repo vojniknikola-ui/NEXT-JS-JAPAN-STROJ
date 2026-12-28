@@ -1,13 +1,13 @@
 import { and, desc, eq, isNull, or, sql, type SQL } from 'drizzle-orm';
 import { db } from '@/db';
 import { parts } from '@/db/schema';
+import { machineCondition } from '@/lib/machines/condition';
 import { asSparePart, saleColumns } from '@/lib/checkout';
 import { compact, normalize, type State } from './dialogue';
 
 const fold = (value: SQL) => sql`translate(lower(coalesce(${value},'')), 'čćšžđ', 'ccszd')`;
 const token = (value: SQL) => sql`regexp_replace(${fold(value)}, '[^a-z0-9]', '', 'g')`;
 const title = fold(sql`${parts.title}`);
-const description = sql`concat_ws(' ',${parts.brand},${parts.model},${parts.application},${parts.title})`;
 const exact = (code: string) => or(
   sql`${token(sql`${parts.sku}`)} = ${code}`,
   sql`${token(sql`${parts.catalogNumber}`)} = ${code}`,
@@ -28,7 +28,6 @@ export async function findProducts(state: State) {
   } else {
     const words = normalize(state.part || '').match(/[a-z0-9]+/g)?.filter(w => w.length > 1 && w !== 'za') ?? [];
     const model = compact(state.model || '');
-    const brand = compact(state.brand || '');
     if (!words.length && !model) return [];
     if (state.detail) {
       const detail = compact(state.detail);
@@ -39,12 +38,7 @@ export async function findProducts(state: State) {
       const terms = Object.hasOwn(aliases,term) ? aliases[term] : [term];
       conditions.push(or(...terms.map(w => sql`position(${w} in ${title}) > 0`)));
     }
-    if (brand) conditions.push(sql`position(${brand} in ${token(description)}) > 0`);
-    if (model) {
-      // A short model must not silently find a longer model, e.g. D110 vs D1105.
-      const pattern = `(^|[^a-z0-9])${model.split('').join('[ ./_-]*')}([^a-z0-9]|$)`;
-      conditions.push(sql`${fold(description)} ~ ${pattern}`);
-    }
+    conditions.push(machineCondition(state.brand,state.model));
   }
   const rows = await db.select(saleColumns).from(parts).where(and(
     eq(parts.isActive,true), isNull(parts.deletedAt), ...conditions

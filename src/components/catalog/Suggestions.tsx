@@ -1,3 +1,5 @@
+import { matchingMachines, label } from '@/lib/machines/directory';
+import { ArrowRightIcon } from '@/lib/icons';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useId, useState, type KeyboardEvent } from 'react';
@@ -14,7 +16,9 @@ export function useSuggestions(query: string, results?: PartData[]) {
   const q = query.trim();
   const active = open && q.length >= 2;
   const items = (results ?? (loaded.query === q ? loaded.items : [])).slice(0,5);
-  const visible = active && !!items.length;
+  const machines = active ? matchingMachines(q).slice(0,3) : [];
+  const paths = [...items.map(p=>`/product/${p.id}`),...machines.map(m=>`/catalog?q=${encodeURIComponent(label(m))}`)];
+  const visible = active && paths.length > 0;
 
   useEffect(() => {
     if (!active || results !== undefined) return;
@@ -36,18 +40,18 @@ export function useSuggestions(query: string, results?: PartData[]) {
     onFocus: show, onInput: show, onBlur: close,
     'aria-autocomplete': 'list' as const,
     'aria-controls': visible ? id : undefined,
-    'aria-activedescendant': visible && items[index] ? id + index : undefined,
+    'aria-activedescendant': visible && paths[index] ? id + index : undefined,
     onKeyDown: (e: KeyboardEvent<HTMLInputElement>) => {
       if (!visible) return;
       if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
         e.preventDefault();
-        const next = e.key === 'ArrowDown' ? (index + 1) % items.length : index <= 0 ? items.length - 1 : index - 1;
+        const next = e.key === 'ArrowDown' ? (index + 1) % paths.length : index <= 0 ? paths.length - 1 : index - 1;
         setIndex(next);
         document.getElementById(id + next)?.scrollIntoView({block:'nearest'});
       } else if (e.key === 'Escape') { e.preventDefault(); close(); }
-      else if (e.key === 'Enter' && items[index]) {
+      else if (e.key === 'Enter' && paths[index]) {
         e.preventDefault();
-        router.push(`/product/${items[index].id}`);
+        router.push(paths[index]);
         close();
       } else if (e.key === 'Enter') close();
     },
@@ -66,6 +70,13 @@ export function useSuggestions(query: string, results?: PartData[]) {
           <span className="block truncate text-xs text-neutral-300">{[item.brand,item.catalogNumber || item.sku].filter(Boolean).join(' · ')}</span>
         </span>
         <span className="pr-1 text-right text-xs font-bold text-brand">{unitPrice(item) ? `${unitPrice(item).toFixed(2)} ${item.currency || 'BAM'}` : 'Na upit'}</span>
+      </Link>)}
+      {machines.map((machine,i) => <Link key={label(machine)} href={paths[items.length+i]} role="option" tabIndex={-1}
+        aria-selected={index===items.length+i} id={id+(items.length+i)}
+        className="flex min-h-14 items-center gap-2 border-b border-white/10 px-4 py-2 last:border-none hover:bg-white/10 aria-selected:bg-white/10">
+        <span className="min-w-0 flex-1"><strong className="block text-sm">{label(machine)}</strong>
+          <span className="block text-xs text-neutral-400">{machine.kind} · Pretraži dijelove</span></span>
+        <ArrowRightIcon className="size-4 text-brand"/>
       </Link>)}
     </div>
   );

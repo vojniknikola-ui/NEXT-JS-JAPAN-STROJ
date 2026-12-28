@@ -1,6 +1,7 @@
 "use client";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Image from "next/image";
+import MachinePicker from '@/components/machines/MachinePicker';
 import Overview from '@/components/shop/Overview';
 import { readSpecs } from '@/lib/parts/origin';
 import ConfirmDialog from '@/components/ui/ConfirmDialog';
@@ -1219,10 +1220,13 @@ export default function AdminParts() {
             )}
 
             <div>
-              <h3 className="text-lg font-bold text-white mb-4 pb-2 border-b border-white/10">Osnovni podaci</h3>
+              <div className="mb-4 flex flex-wrap items-center justify-between gap-3 border-b border-white/10 pb-3">
+                <h3 className="text-lg font-bold text-white">Osnovni podaci</h3>
+                {canEdit && <MachinePicker title="Popuni marku i model" choose={m => setForm(prev => ({...prev,brand:m.brand,model:m.model}))} />}
+              </div>
               <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
                 <div>
-                  <label className={labelClass}>Marka</label>
+                  <label htmlFor="part-brand" className={labelClass}>Marka</label>
                   <input
                     id="part-brand"
                     name="part-brand"
@@ -1234,7 +1238,7 @@ export default function AdminParts() {
                   />
                 </div>
                 <div>
-                  <label className={labelClass}>Model</label>
+                  <label htmlFor="part-model" className={labelClass}>Model</label>
                   <input
                     id="part-model"
                     name="part-model"
