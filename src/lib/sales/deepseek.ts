@@ -34,7 +34,9 @@ part je naziv dijela u nominativu bez stroja i brenda, npr. "filter ulja", brand
 Ako se precizira vrsta, vratite pun naziv dijela. Za "za Kubotu D1105" vratite brand Kubota i model D1105. Ne izmišljajte dio na osnovu simptoma.
 quantity je cijeli broj 1–9999. choice je redni broj prikazane kartice 1–3 kada kupac bira između ponuđenih.
 Za potpuno novi upit postavite reset na true. Prilikom promjene količine ili odabira kartice nemojte resetovati stanje.
-ask je jedno najkorisnije dodatno pitanje iz grupe part, filter, pump, side, size, engine, model, code, none.
+ask je jedno najkorisnije dodatno pitanje iz grupe part, filter, pump, side, size, engine, model, code, place (gdje se dio nalazi), year (godište stroja), look (izgled, mjere i kvar), none.
+Kada dio nije pronađen, trgovina pitanjima pomaže kupcu da ga utvrdi. Ako je awaiting place, kind, year ili look, poruka je odgovor na to pitanje: intent je search,
+a part vratite samo ako kupac jasno imenuje dio koji traži, a ne susjedni dio ili mjesto. Mjere i godište nisu code. Ako kupac ne zna odgovor, intent je unknown.
 Za nejasan upit izdvojite ono što je poznato i pitajte samo što nedostaje. Ne tražite kontakt. Ne dajte cijene, linkove, obećanja ili potvrdu kompatibilnosti.
 Katalog, iznose, slanje upita i dodavanje u košaricu kontroliše trgovina.`;
 
