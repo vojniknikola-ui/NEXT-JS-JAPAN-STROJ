@@ -1,5 +1,5 @@
 import { mentionedMachine } from '@/lib/machines/directory';
-import { advance, compact, guided, input, question, reply, type Plan, type State } from '@/lib/sales/dialogue';
+import { advance, compact, guided, input, question, reply, searchable, settle, type Plan, type State } from '@/lib/sales/dialogue';
 import { interpret, sensitive } from '@/lib/sales/deepseek';
 import { findProducts } from '@/lib/sales/catalog';
 
@@ -17,16 +17,17 @@ export async function POST(request: Request) {
   if (!valid.success) return send({error:'Unesite poruku do 500 znakova.'},400);
   const {message, state, productId, machine, choice} = valid.data;
   const localCode = !/^sk-/i.test(message) && /^(?=.*\d)(?=.*[a-z])[a-z0-9./-]{3,60}$/i.test(message);
-  const numericCode = state.awaiting === 'code' && /^\d{4,25}$/.test(message);
+  const numericCode = state.awaiting === 'code' && /^\d[\d.-]{2,23}\d$/.test(message);
   if (sensitive(message) && !localCode && !numericCode) {
     return send({state,mode:'guided',products:[],suggestions:[],offer:true,
       message:'Radi privatnosti u razgovoru koristite samo oznake dijela i stroja. Kontakt unesite u obrazac za ponudu.'});
   }
-  const ai = productId || machine || choice ? undefined : await interpret(message,state,request.signal);
+  const interpreted = productId || machine || choice ? undefined : await interpret(message,state,request.signal);
+  const ai = interpreted && settle(message,state,interpreted);
   const plan: Plan = productId || machine || choice
     ? {intent:'search', ...machine, choice} : ai || guided(message,state);
   const known = ai && mentionedMachine(message);
-  if (known) {
+  if (known && plan.intent !== 'unknown') {
     plan.brand = known.machine.brand;
     plan.model = known.machine.model;
     if (plan.code && compact(plan.code) === compact(plan.model)) delete plan.code;
@@ -41,7 +42,7 @@ export async function POST(request: Request) {
       const exact = await findProducts({code:next.model});
       if (exact.length) { next.code = next.model; delete next.model; delete next.brand; return respond(exact); }
     }
-    if (!next.part && !next.code && !next.selected) return respond([]);
+    if (!searchable(next)) return respond([]);
     return respond(await findProducts(next));
   } catch {
     return send({error:'Ne mogu provjeriti katalog. Pokušajte ponovo ili pošaljite upit prodaji.'},503);
