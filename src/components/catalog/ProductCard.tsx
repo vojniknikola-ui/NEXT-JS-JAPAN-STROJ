@@ -105,7 +105,7 @@ const ProductCard = memo(function ProductCard({ part, onAddToCart, isAdded, card
           <p className="mt-1 min-h-4 text-[11px] text-neutral-400 sm:text-xs">
             {discount > 0
               ? <>Prije <del>{originalPrice.toFixed(2)} {currency}</del></>
-              : part.priceWithoutVAT && <>Bez PDV-a {Number(part.priceWithoutVAT).toFixed(2)} {currency}</>}
+              : Number(part.priceWithoutVAT) > 0 && price > 0 && <>Bez PDV-a {Number(part.priceWithoutVAT).toFixed(2)} {currency}</>}
           </p>
         </div>
         {onAddToCart && (!inStock || !orderable(part)) ? (

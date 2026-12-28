@@ -123,7 +123,7 @@ export default function ImageLightbox({ images, initialIndex = 0, onClose }: Ima
         <>
           <button
             onClick={(e) => { e.stopPropagation(); prev(); }}
-            className="absolute left-2 z-10 w-12 h-12 rounded-full bg-black/60 hover:bg-[#ff6b00] border border-white/10 hover:border-[#ff6b00] flex items-center justify-center text-white transition-all duration-200 hover:scale-110 group"
+            className="absolute left-2 z-10 w-12 h-12 rounded-full bg-black/60 hover:bg-brand border border-white/10 hover:border-brand flex items-center justify-center text-white transition-all duration-200 hover:scale-110 group"
             aria-label="Prethodna slika"
           >
             <svg className="w-5 h-5 transition-transform group-hover:-translate-x-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -132,7 +132,7 @@ export default function ImageLightbox({ images, initialIndex = 0, onClose }: Ima
           </button>
           <button
             onClick={(e) => { e.stopPropagation(); next(); }}
-            className="absolute right-2 z-10 w-12 h-12 rounded-full bg-black/60 hover:bg-[#ff6b00] border border-white/10 hover:border-[#ff6b00] flex items-center justify-center text-white transition-all duration-200 hover:scale-110 group"
+            className="absolute right-2 z-10 w-12 h-12 rounded-full bg-black/60 hover:bg-brand border border-white/10 hover:border-brand flex items-center justify-center text-white transition-all duration-200 hover:scale-110 group"
             aria-label="Sljedeća slika"
           >
             <svg className="w-5 h-5 transition-transform group-hover:translate-x-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -152,7 +152,7 @@ export default function ImageLightbox({ images, initialIndex = 0, onClose }: Ima
             <button
               key={idx}
               onClick={() => { setZoom(false); setIsAnimating(true); setCurrent(idx); setTimeout(() => setIsAnimating(false), 300); }}
-              className={`relative w-12 h-12 rounded-lg overflow-hidden flex-shrink-0 border-2 transition-all ${idx === current ? 'border-[#ff6b00] scale-110' : 'border-transparent opacity-60 hover:opacity-100'}`}
+              className={`relative w-12 h-12 rounded-lg overflow-hidden flex-shrink-0 border-2 transition-all ${idx === current ? 'border-brand scale-110' : 'border-transparent opacity-60 hover:opacity-100'}`}
               aria-label={`Slika ${idx + 1}`}
             >
               <Image

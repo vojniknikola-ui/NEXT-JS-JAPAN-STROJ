@@ -48,7 +48,7 @@ export default function ContactPage() {
           <h1 className="page-title">Kontakt i narudžbe</h1>
         </section>
         <section className="mt-6 sm:mt-9">
-          <div className="grid gap-6 lg:grid-cols-[0.95fr_1.05fr]">
+          <div className="grid items-start gap-4 sm:gap-6 lg:grid-cols-[0.95fr_1.05fr]">
             <div className="min-w-0 rounded-xl border border-white/10 bg-panel p-5 sm:p-6">
               <h2 className="section-title sm:text-2xl">Kontakt podaci</h2>
               <div className="mt-5 divide-y divide-white/10">
@@ -58,9 +58,9 @@ export default function ContactPage() {
                     href={item.href}
                     target={item.external ? '_blank' : undefined}
                     rel={item.external ? 'noopener noreferrer' : undefined}
-                    className="group block py-3 transition-colors hover:text-[#ffb27b]"
+                    className="group block py-3 transition-colors hover:text-brand"
                   >
-                    <span className="block text-xs font-semibold uppercase tracking-[0.22em] text-neutral-400">
+                    <span className="block text-xs font-semibold uppercase tracking-[.16em] text-neutral-400">
                       {item.label}
                     </span>
                     <span className="mt-1 block font-semibold text-white group-hover:text-brand [overflow-wrap:anywhere] sm:text-lg">

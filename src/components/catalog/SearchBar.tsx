@@ -25,7 +25,7 @@ export default function SearchBar({ searchQuery, setSearchQuery, results }: Sear
         placeholder="Naziv, kataloški broj, brend ili model"
         value={searchQuery}
         onChange={(e) => setSearchQuery(e.target.value)}
-        className="min-w-0 flex-1 bg-transparent py-3 text-base text-white outline-none placeholder:text-sm placeholder:text-neutral-400 [&::-webkit-search-cancel-button]:hidden"
+        className="min-w-0 flex-1 bg-transparent py-3 text-base text-ellipsis text-white outline-none placeholder:text-sm placeholder:text-neutral-400 [&::-webkit-search-cancel-button]:hidden"
         autoComplete="off"
         spellCheck={false}
         aria-label="Pretraga kataloga"

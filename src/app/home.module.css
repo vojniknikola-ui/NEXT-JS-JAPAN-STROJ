@@ -80,3 +80,9 @@
   .headline { font-size: clamp(2.15rem, 10.8vw, 3.65rem); margin-block: .75rem; }
   .component { width: 53%; right: -2%; }
 }
+
+/* Phone on its side: keep the search field on the first screen. */
+@media (width >= 640px) and (height < 500px) {
+  .copy { padding-block: 1.25rem 1rem; }
+  .headline { font-size: 2.6rem; margin-block: .6rem; }
+}

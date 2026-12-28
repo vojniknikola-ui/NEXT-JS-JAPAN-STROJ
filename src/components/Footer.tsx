@@ -5,15 +5,15 @@ import { Wordmark } from './Header';
 
 export default function Footer() {
   return (
-    <footer className="mt-auto border-t border-white/10 bg-[#0b0d0e] pb-[calc(5rem+env(safe-area-inset-bottom))] text-sm text-neutral-300 lg:pb-0">
+    <footer className="mt-auto border-t border-white/10 bg-[#0b0d0e] pb-[calc(var(--tabbar)+env(safe-area-inset-bottom))] text-sm text-neutral-300 lg:pb-0">
       <div className="wrap">
-        <div className="grid gap-7 py-10 md:grid-cols-[1fr_1fr_auto]">
-          <div>
+        <div className="grid gap-7 py-10 min-[480px]:grid-cols-2 md:grid-cols-[1fr_1fr_auto]">
+          <div className="min-[480px]:max-md:col-span-2">
             <Link href="/" className="inline-flex"><Wordmark /></Link>
             <p className="mt-3 max-w-[32ch] leading-relaxed text-neutral-400">Rezervni dijelovi za građevinske strojeve.</p>
           </div>
-          <div className="flex flex-col items-start gap-2 [&_a:hover]:text-brand">
-            <h2 className="mb-1 font-bold text-white">Kontakt</h2>
+          <div className="flex flex-col items-start [&_a:hover]:text-brand [&_a]:inline-flex [&_a]:min-h-10 [&_a]:items-center">
+            <h2 className="mb-1.5 font-bold text-white">Kontakt</h2>
             <a href={`tel:${CONTACT_INFO.phoneInternational}`}>{CONTACT_INFO.phone}</a>
             <a href={`tel:${CONTACT_INFO.secondaryPhoneClean}`}>{CONTACT_INFO.secondaryPhone}</a>
             <a href={`mailto:${CONTACT_INFO.email}`}>{CONTACT_INFO.email}</a>

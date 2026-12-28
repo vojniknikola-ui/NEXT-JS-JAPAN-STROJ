@@ -16,7 +16,7 @@ const LoadingSpinner: React.FC<LoadingSpinnerProps> = ({
   };
 
   return (
-    <div className={`animate-spin rounded-full border-2 border-[#ff6b00] border-t-transparent ${sizeClasses[size]} ${className}`} />
+    <div className={`animate-spin rounded-full border-2 border-brand border-t-transparent ${sizeClasses[size]} ${className}`} />
   );
 };
 

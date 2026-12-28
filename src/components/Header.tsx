@@ -35,7 +35,7 @@ export default function Header({ activePage, setActivePage, cartItemCount }: Hea
   const current = activePage === 'productDetail' ? 'catalog' : activePage;
   return (
     <>
-      <header className="sticky top-0 z-50 border-b border-white/10 bg-[#101214] text-white">
+      <header className="site-header sticky top-0 z-50 border-b border-white/10 bg-[#101214] text-white">
         <div className="wrap flex h-16 items-center justify-between gap-2 lg:h-[76px]">
           <Link href="/" onClick={() => setActivePage('home')} data-testid="brand-logo" className="flex">
             <Wordmark />
@@ -67,13 +67,13 @@ export default function Header({ activePage, setActivePage, cartItemCount }: Hea
         </div>
       </header>
       <StockWatch />
-      <nav aria-label="Mobilna navigacija" className="safe-nav-padding fixed inset-x-0 bottom-0 z-[55] grid grid-cols-5 border-t border-white/15 bg-[#121416] px-1 text-white shadow-[0_-6px_24px_#0003] lg:hidden">
+      <nav aria-label="Mobilna navigacija" className="tabbar fixed inset-x-0 bottom-0 z-[55] grid grid-cols-5 border-t border-white/15 bg-[#121416] px-1 text-white shadow-[0_-6px_24px_#0003] lg:hidden">
         {mobileLinks.map(({ id, label, href, icon: Icon }) => (
           <Fragment key={id}>
             {id === 'contact' && <SalesButton mobile />}
             <Link href={href} data-testid={`nav-${id}-mobile`}
               aria-current={current === id ? 'page' : undefined}
-              className="relative flex min-h-[58px] flex-col items-center justify-center gap-1 border-t-2 border-transparent pt-1 text-[11px] font-semibold text-neutral-300 active:bg-white/5 aria-[current=page]:border-brand aria-[current=page]:text-brand">
+              className="tab text-neutral-300 active:bg-white/5 aria-[current=page]:border-brand aria-[current=page]:text-brand">
               <Icon className="size-[21px]" aria-hidden />
               {id === 'catalog' ? 'Dijelovi' : label}
               {id === 'cart' && cartItemCount > 0 && (

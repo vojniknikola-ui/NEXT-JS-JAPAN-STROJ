@@ -13,7 +13,7 @@ import { available, FREE_SHIPPING, linePrice, orderable, savings, unitPrice } fr
 import { CartItem, Page } from '@/types';
 import { useCart } from '@/lib/hooks/useCart';
 import { CONTACT_INFO } from '@/lib/constants';
-import { MinusIcon, PlusIcon, TrashIcon, ShoppingBagIcon, ArrowLeftIcon, ViberIcon, WhatsAppIcon } from '@/lib/icons';
+import { MinusIcon, PlusIcon, TrashIcon, ShoppingBagIcon, ArrowLeftIcon, ViberIcon, WhatsAppIcon, CheckIcon } from '@/lib/icons';
 
 export default function CartPage() {
    const router = useRouter();
@@ -65,7 +65,7 @@ export default function CartPage() {
       <Header activePage={activePage} setActivePage={setActivePage} cartItemCount={cartItemCount} />
 
       <main className="wrap flex-grow py-7 sm:py-10">
-        <div className="mx-auto max-w-5xl">
+        <div>
           <div className="mb-6 sm:mb-8">
             <button onClick={() => router.push('/catalog')} className="action action-outline mb-5 px-3">
               <ArrowLeftIcon className="size-4 text-brand" /> Nastavi kupovinu
@@ -99,7 +99,7 @@ export default function CartPage() {
               </div>
             ) : (
               /* Cart Items */
-              <div className="space-y-6 sm:space-y-8">
+              <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_360px] lg:items-start lg:gap-x-8 xl:grid-cols-[minmax(0,1fr)_400px]">
                 {/* Cart Items List */}
                 <div className="space-y-3 sm:space-y-4">
                   {cartItems.map((item) => (
@@ -117,7 +117,7 @@ export default function CartPage() {
                         <div className="flex-grow min-w-0">
                           <div className="mb-3 flex items-start justify-between gap-1">
                             <div className="flex-grow min-w-0">
-                              <h3 className="mb-2 line-clamp-2 font-bold text-white [overflow-wrap:anywhere] sm:text-xl">{item.part.name}</h3>
+                              <h2 className="mb-2 line-clamp-3 font-bold text-white [overflow-wrap:anywhere] sm:text-xl">{item.part.name}</h2>
                               <div className="text-xs sm:text-sm text-neutral-400 space-y-0.5 sm:space-y-1">
                                 {item.part.brand && <p className="truncate">Brend: {item.part.brand}</p>}
                                 {item.part.model && <p className="truncate">Model: {item.part.model}</p>}
@@ -182,10 +182,10 @@ export default function CartPage() {
                 </div>
 
                 {/* Cart Summary */}
-                <div className="rounded-xl border border-white/15 bg-panel p-5 sm:p-6">
-                  <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 sm:gap-6">
+                <div className="rounded-xl border border-white/15 bg-panel p-5 sm:p-6 lg:sticky lg:top-24 lg:row-span-2">
+                  <div className="flex flex-col gap-3 sm:max-lg:flex-row sm:max-lg:items-center sm:max-lg:justify-between sm:max-lg:gap-6">
                     <div>
-                      <h3 className="text-xl sm:text-2xl font-bold text-white mb-1 sm:mb-2">Ukupno</h3>
+                      <h2 className="text-xl sm:text-2xl font-bold text-white mb-1 sm:mb-2">Ukupno</h2>
                       <p className="text-sm sm:text-base text-neutral-400">
                         {cartItemCount} {cartItemCount === 1 ? 'artikl' : cartItemCount < 5 ? 'artikla' : 'artikala'}
                       </p>
@@ -196,14 +196,14 @@ export default function CartPage() {
                         </div>
                       )}
                     </div>
-                    <div className="text-left sm:text-right">
+                    <div className="sm:max-lg:text-right">
                       <p className="mb-1 text-3xl font-bold tracking-tight text-brand tabular-nums sm:text-4xl">
                         <span data-testid="cart-total">{cartTotal.toFixed(2)} BAM</span>
                       </p>
                       <p className="text-xs sm:text-sm text-neutral-400">PDV uključen</p>
                       {saved > 0 && <p className="mt-1 text-sm font-semibold text-emerald-300">Ušteda {saved.toFixed(2)} BAM</p>}
                       <progress aria-label="Do besplatne dostave" max={FREE_SHIPPING} value={Math.min(FREE_SHIPPING, cartTotal)}
-                        className="mt-3 block h-2 w-full max-w-sm overflow-hidden rounded-full accent-brand [&::-webkit-progress-bar]:bg-black/35 [&::-webkit-progress-value]:rounded-full [&::-webkit-progress-value]:bg-brand" />
+                        className="mt-3 block h-2 w-full overflow-hidden rounded-full accent-brand [&::-webkit-progress-bar]:bg-black/35 [&::-webkit-progress-value]:rounded-full [&::-webkit-progress-value]:bg-brand" />
                       {cartTotal < FREE_SHIPPING && (
                         <p className="text-xs text-neutral-400 mt-1">
                           Još {(FREE_SHIPPING - cartTotal).toFixed(2)} BAM za besplatnu dostavu
@@ -215,17 +215,17 @@ export default function CartPage() {
                   {blocked && <RequestButton className="mt-3" description={cartItems.map(({part,quantity}) =>
                     `${quantity} × ${part.name} ${part.catalogNumber}`).join('\n')} />}
                   {blocked && <p role="alert" className="mt-4 text-sm text-orange-300">Provjerite raspoložive količine. Za stavke bez zaliha ili cijene u BAM zatražite ponudu.</p>}
-                  <div className="mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                  <div className="mt-6 grid gap-3 sm:max-lg:grid-cols-2">
                     <button
                       disabled={isOrdering} onClick={() => setShowClearConfirm(true)}
-                      className="action action-danger max-lg:order-last"
+                      className="action action-danger order-last"
                     >
                       Isprazni košaricu
                     </button>
                     <button
                       disabled={isOrdering || blocked} onClick={() => setShowProformaModal(true)}
                       data-testid="open-proforma-modal"
-                      className="action action-outline max-lg:order-3"
+                      className="action action-outline order-3"
                     >
                       <svg className="w-4 h-4 sm:w-5 sm:h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
@@ -261,26 +261,23 @@ export default function CartPage() {
                 </div>
 
                 {/* Order Info */}
-                <div className="border-t border-white/10 py-6">
-                  <h3 className="text-base sm:text-lg font-bold text-white mb-3 sm:mb-4 flex items-center gap-2">
-                    <div className="w-2 h-2 bg-[#ff6b00] rounded-full"></div>
-                    Informacije o narudžbi
-                  </h3>
-                  <div className="space-y-2 sm:space-y-3 text-xs sm:text-sm text-neutral-300">
+                <div className="border-t border-white/10 pt-6">
+                  <h2 className="mb-3 text-base font-bold text-white sm:mb-4 sm:text-lg">Informacije o narudžbi</h2>
+                  <div className="grid gap-2.5 text-sm text-neutral-300 sm:grid-cols-2">
                     <div className="flex items-start gap-2">
-                      <span className="text-green-400 mt-0.5">✓</span>
+                      <CheckIcon aria-hidden className="mt-0.5 size-4 shrink-0 text-emerald-400" />
                       <p><strong className="text-white">Besplatna dostava</strong> za narudžbe od {FREE_SHIPPING} BAM</p>
                     </div>
                     <div className="flex items-start gap-2">
-                      <span className="text-green-400 mt-0.5">✓</span>
+                      <CheckIcon aria-hidden className="mt-0.5 size-4 shrink-0 text-emerald-400" />
                       <p><strong className="text-white">Garancija kvaliteta</strong> na sve dijelove</p>
                     </div>
                     <div className="flex items-start gap-2">
-                      <span className="text-green-400 mt-0.5">✓</span>
+                      <CheckIcon aria-hidden className="mt-0.5 size-4 shrink-0 text-emerald-400" />
                       <p><strong className="text-white">Brza obrada</strong> narudžbi u roku 24h</p>
                     </div>
                     <div className="flex items-start gap-2">
-                      <span className="text-green-400 mt-0.5">✓</span>
+                      <CheckIcon aria-hidden className="mt-0.5 size-4 shrink-0 text-emerald-400" />
                       <p><strong className="text-white">24/7 podrška</strong> za sva pitanja</p>
                     </div>
                   </div>

@@ -46,11 +46,11 @@ export default function ShopTools({home = false, query = ''}: {home?: boolean; q
       <h2 className="text-lg font-bold sm:text-xl">Koji stroj koristite?</h2>
       <p className="mt-1 text-sm text-neutral-300">Odaberite model ili motor s liste ili sačuvajte svoj stroj.</p>
     </div>}
-    <div className="flex w-full flex-wrap gap-2 sm:w-auto">
-      <MachinePicker title="Odaberi stroj" className="action action-primary flex-auto px-3 text-[13px] sm:text-sm"
+    <div className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto">
+      <MachinePicker title="Odaberi stroj" className="action action-primary col-span-2 px-3 text-[13px] sm:text-sm"
         choose={m => router.push(`/catalog?q=${encodeURIComponent(label(m))}`)} />
-      <Button variant="outline" onClick={show} className="flex-auto px-3 text-[13px] sm:text-sm">Moji strojevi</Button>
-      <RequestButton description={query} className="flex-auto px-3 text-[13px] sm:text-sm" />
+      <Button variant="outline" onClick={show} className="px-1.5 text-[13px] sm:px-3 sm:text-sm">Moji strojevi</Button>
+      <RequestButton description={query} className="px-1.5 text-[13px] sm:px-3 sm:text-sm" />
     </div>
     {open && <Modal isOpen title="Moji strojevi" onClose={() => setOpen(false)}>
       <p className="mb-4 text-sm text-neutral-300">Strojevi se čuvaju u ovom pregledniku. Pretraga po modelu ili motoru pomaže pri odabiru. Prije kupovine provjerite kataloški broj.</p>

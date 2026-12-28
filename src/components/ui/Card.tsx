@@ -9,7 +9,7 @@ interface CardProps {
 const Card: React.FC<CardProps> = ({ children, className = '', onClick }) => {
   return (
     <div
-      className={`bg-[#101010] border border-white/5 rounded-2xl shadow-xl overflow-hidden transition-all duration-300 ${onClick ? 'cursor-pointer hover:scale-105 hover:shadow-2xl hover:shadow-[#ff6b00]/10' : ''} ${className}`}
+      className={`bg-[#101010] border border-white/5 rounded-2xl shadow-xl overflow-hidden transition-all duration-300 ${onClick ? 'cursor-pointer hover:scale-105 hover:shadow-2xl hover:shadow-brand/10' : ''} ${className}`}
       onClick={onClick}
     >
       {children}

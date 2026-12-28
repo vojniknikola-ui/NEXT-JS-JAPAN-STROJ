@@ -1,4 +1,4 @@
-import type { Metadata } from 'next';
+import type { Metadata, Viewport } from 'next';
 import '@fontsource-variable/inter/wght.css';
 import '@fontsource/barlow-condensed/latin-700.css';
 import '@fontsource/barlow-condensed/latin-ext-700.css';
@@ -7,9 +7,17 @@ import Storefront from '@/components/sales/Storefront';
 import ErrorBoundary from '@/components/ErrorBoundary';
 import { ToastProvider } from '@/components/ui/ToastProvider';
 
+const description = 'Rezervni dijelovi za građevinske strojeve i motore. Pretražite po nazivu, modelu stroja ili kataloškom broju.';
+
 export const metadata: Metadata = {
-  title: 'JapanStroj - Rezervni dijelovi za građevinske strojeve',
-  description: 'Vaš pouzdan partner za dijelove građevinskih strojeva',
+  title: { default: 'JapanStroj - Rezervni dijelovi za građevinske strojeve', template: '%s | JapanStroj' },
+  description,
+  openGraph: { type: 'website', siteName: 'JapanStroj', locale: 'bs_BA', description },
+};
+
+export const viewport: Viewport = {
+  themeColor: '#101214',
+  viewportFit: 'cover',
 };
 
 export default function RootLayout({

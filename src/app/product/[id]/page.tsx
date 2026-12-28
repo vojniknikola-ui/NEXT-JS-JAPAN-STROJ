@@ -3,6 +3,7 @@
 import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
 import PartImage from '@/components/catalog/PartImage';
+import SearchForm from '@/components/catalog/SearchForm';
 import Button from '@/components/ui/Button';
 import { useParams, useRouter } from 'next/navigation';
 import Header from '@/components/Header';
@@ -26,7 +27,7 @@ const AvailabilityBadge: React.FC<{ availability: Availability }> = ({ availabil
     case Availability.Available:
       return <div className={`${baseClasses} bg-emerald-950 text-emerald-300`}>Dostupno odmah</div>;
     case Availability.FifteenDays:
-      return <div className={`${baseClasses} bg-[#ff6b00] text-black`}>Rok isporuke 15 dana</div>;
+      return <div className={`${baseClasses} bg-brand text-black`}>Rok isporuke 15 dana</div>;
     case Availability.OnRequest:
       return <div className={`${baseClasses} bg-zinc-700`}>Dostupnost po dogovoru</div>;
     default:
@@ -209,6 +210,17 @@ export default function ProductDetailPage() {
     }
   }, [product]);
 
+  useEffect(() => {
+    if (!product) return;
+    const title = `${[product.name, product.brand, product.model].filter(Boolean).join(' ')} | JapanStroj`;
+    const apply = () => { if (document.title !== title) document.title = title; };
+    apply();
+    // The route metadata can stream in after the part has loaded and overwrite the title.
+    const observer = new MutationObserver(apply);
+    observer.observe(document.head, { childList: true, subtree: true, characterData: true });
+    return () => observer.disconnect();
+  }, [product]);
+
   const handleAddToCart = () => {
     if (!product) return;
 
@@ -254,18 +266,22 @@ export default function ProductDetailPage() {
     return (
       <div className="bg-shell text-neutral-100 min-h-screen flex flex-col">
         <Header activePage={activePage} setActivePage={setActivePage} cartItemCount={cartItemCount} />
-        <main className="flex-grow flex items-center justify-center">
-          <div className="text-center">
-            <h1 className="text-2xl font-bold text-white mb-4">Proizvod nije pronađen</h1>
+        <main className="wrap flex flex-1 flex-col justify-center py-14 sm:py-20">
+          <p className="eyebrow mb-3">Katalog</p>
+          <h1 className="page-title">Proizvod nije pronađen</h1>
+          <p className="mt-4 max-w-[46ch] text-neutral-300">Dio je možda uklonjen iz ponude. Potražite ga po nazivu ili kataloškom broju, ili nas pitajte.</p>
+          <SearchForm />
+          <div className="mt-5 flex flex-wrap gap-3">
             <button
               onClick={() => {
                 setActivePage('catalog');
                 router.push('/catalog');
               }}
-              className="action action-primary"
+              className="action action-outline"
             >
               Povratak na katalog
             </button>
+            <Link href="/contact" className="action action-outline">Kontakt</Link>
           </div>
         </main>
         <Footer />
@@ -278,7 +294,7 @@ export default function ProductDetailPage() {
       <Header activePage={activePage} setActivePage={setActivePage} cartItemCount={cartItemCount} />
       <main className="flex-grow">
         <div className="wrap pb-12 pt-5 sm:pt-8">
-          <div className="max-w-6xl mx-auto">
+          <div>
             <button
               type="button"
               data-testid="back-to-catalog"
@@ -290,27 +306,28 @@ export default function ProductDetailPage() {
             >
               <ArrowLeftIcon className="size-4 text-brand" /> Nazad na katalog
             </button>
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 sm:gap-8 md:gap-10 lg:gap-12">
+            <div className="grid grid-cols-1 gap-6 sm:gap-8 md:grid-cols-2 lg:gap-12">
               {/* Product Image & Gallery */}
-              <div className="min-w-0 space-y-4">
+              <div className="min-w-0 space-y-4 lg:sticky lg:top-24 lg:self-start">
                 <div className="relative aspect-[4/3] overflow-hidden rounded-xl bg-white">
-                  <PartImage src={mainImageUrl} alt={product.name} sizes="(max-width: 1024px) 100vw, 552px"
+                  <PartImage src={mainImageUrl} alt={product.name} sizes="(max-width: 767px) 100vw, (max-width: 1420px) 45vw, 616px"
                     fallback={selectedImage ? undefined : product.thumbUrl} blurData={mainBlur} priority />
                   <div className="absolute right-3 top-3 z-10">
                     <button
                       onClick={handleShareToggle}
                       className="action action-icon bg-shell/90 text-white hover:bg-brand hover:text-black"
                       aria-label="Podijeli proizvod" aria-expanded={shareMenuOpen}
+                      onKeyDown={e => { if (e.key === 'Escape') setShareMenuOpen(false); }}
                     >
                       <ShareIcon className="w-5 h-5 sm:w-6 sm:h-6" />
                     </button>
                     {shareMenuOpen && (
-                      <div className="absolute top-full right-0 mt-2 sm:mt-3 w-48 sm:w-52 bg-[#101010] border border-white/10 rounded-lg sm:rounded-xl shadow-[0_25px_60px_-20px_rgba(0,0,0,0.9)] z-20 overflow-hidden">
+                      <div className="absolute top-full right-0 mt-2 sm:mt-3 w-52 rounded-xl border border-white/15 bg-panel py-1 shadow-[0_25px_60px_-20px_rgba(0,0,0,0.9)] z-20 overflow-hidden">
                         <a
                           href={facebookShareUrl}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="flex items-center px-3 sm:px-4 py-2 text-xs sm:text-sm text-neutral-200 active:bg-white/5 transition-colors touch-manipulation"
+                          className="flex min-h-11 items-center px-4 text-sm text-neutral-200 transition-colors hover:bg-white/5 active:bg-white/10"
                           onClick={() => setShareMenuOpen(false)}
                         >
                           <FacebookIcon className="w-4 h-4 sm:w-5 sm:h-5 mr-2 sm:mr-3" /> Facebook
@@ -319,14 +336,14 @@ export default function ProductDetailPage() {
                           href={`https://wa.me/?text=${shareMessage}`}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="flex items-center px-3 sm:px-4 py-2 text-xs sm:text-sm text-neutral-200 active:bg-white/5 transition-colors touch-manipulation"
+                          className="flex min-h-11 items-center px-4 text-sm text-neutral-200 transition-colors hover:bg-white/5 active:bg-white/10"
                           onClick={() => setShareMenuOpen(false)}
                         >
                           <WhatsAppIcon className="w-4 h-4 sm:w-5 sm:h-5 mr-2 sm:mr-3" /> WhatsApp
                         </a>
                         <button
                           onClick={handleCopyLink}
-                          className="w-full text-left flex items-center px-3 sm:px-4 py-2 text-xs sm:text-sm text-neutral-200 active:bg-white/5 transition-colors touch-manipulation"
+                          className="w-full text-left flex min-h-11 items-center px-4 text-sm text-neutral-200 transition-colors hover:bg-white/5 active:bg-white/10"
                         >
                           <CopyIcon className="w-4 h-4 sm:w-5 sm:h-5 mr-2 sm:mr-3" /> {linkCopied ? 'Kopirano!' : 'Kopiraj link'}
                         </button>
@@ -360,7 +377,8 @@ export default function ProductDetailPage() {
                   <div className="flex gap-3 overflow-x-auto pb-2 scrollbar-hide">
                     <button
                       onClick={() => { setSelectedImage(null); setSelectedBlur(null); }}
-                      className={`relative w-20 h-20 rounded-lg bg-white overflow-hidden flex-shrink-0 border-2 transition-all ${!selectedImage ? 'border-[#ff6b00]' : 'border-transparent'}`}
+                      aria-pressed={!selectedImage}
+                      className={`relative size-16 shrink-0 overflow-hidden rounded-lg border-2 bg-white transition-colors sm:size-20 ${!selectedImage ? 'border-brand' : 'border-transparent'}`}
                     >
                       <PartImage src={product.thumbUrl} fallback={product.imageUrl} alt="Glavna slika" sizes="80px" />
                     </button>
@@ -368,7 +386,8 @@ export default function ProductDetailPage() {
                       <button
                         key={idx}
                         onClick={() => { setSelectedImage(img.url); setSelectedBlur(img.blurData || null); }}
-                        className={`relative w-20 h-20 rounded-lg bg-white overflow-hidden flex-shrink-0 border-2 transition-all ${selectedImage === img.url ? 'border-[#ff6b00]' : 'border-transparent'}`}
+                        aria-pressed={selectedImage === img.url}
+                        className={`relative size-16 shrink-0 overflow-hidden rounded-lg border-2 bg-white transition-colors sm:size-20 ${selectedImage === img.url ? 'border-brand' : 'border-transparent'}`}
                       >
                         <PartImage src={img.thumbUrl} fallback={img.url} alt={`Slika ${idx + 2}`} sizes="80px" />
                       </button>
@@ -382,7 +401,7 @@ export default function ProductDetailPage() {
                   {(product.brand || product.model) && (
                     <p className="eyebrow mb-3">{[product.brand, product.model].filter(Boolean).join(' · ')}</p>
                   )}
-                  <h1 className="mb-4 text-2xl font-bold leading-tight tracking-tight text-white sm:text-4xl">{product.name}</h1>
+                  <h1 className="mb-4 text-2xl font-bold leading-tight tracking-tight text-white sm:text-3xl lg:text-4xl">{product.name}</h1>
                   <div className="flex flex-wrap items-center gap-2">
                     {originLabel && <span className="rounded bg-white/10 px-3 py-1 text-xs">{originLabel}</span>}
                     {inStock ? <AvailabilityBadge availability={product.delivery} /> : <span className="text-sm text-orange-300">Nema na stanju</span>}
@@ -415,11 +434,11 @@ export default function ProductDetailPage() {
                       </>
                     )}
                   </div>
-                  <p className="mt-2 text-xs text-neutral-300 sm:text-sm">PDV uključen</p>
-                  <p className="mt-1 text-xs text-neutral-400 sm:text-sm">
+                  {priceAfterDiscount > 0 && <p className="mt-2 text-xs text-neutral-300 sm:text-sm">PDV uključen</p>}
+                  {product.priceWithoutVAT > 0 && <p className="mt-1 text-xs text-neutral-400 sm:text-sm">
                     {product.discount > 0 ? 'Prije popusta bez PDV-a' : 'Bez PDV-a'} {product.priceWithoutVAT.toFixed(2)} {product.currency}
-                  </p>
-                  <div className="mt-5 max-lg:fixed max-lg:inset-x-0 max-lg:bottom-[calc(68px+env(safe-area-inset-bottom))] max-lg:z-40 max-lg:flex max-lg:items-center max-lg:gap-3 max-lg:border-t max-lg:border-white/10 max-lg:bg-shell max-lg:px-4 max-lg:py-2">
+                  </p>}
+                  <div className="mt-5 max-lg:fixed max-lg:inset-x-0 above-tabbar max-lg:z-40 max-lg:flex max-lg:items-center max-lg:gap-3 max-lg:border-t max-lg:border-white/10 max-lg:bg-shell max-lg:px-4 max-lg:py-2 sm:max-lg:px-[5%]">
                     {inStock && orderable(product) && <strong className="shrink-0 text-sm tabular-nums lg:hidden">{priceAfterDiscount.toFixed(2)} BAM</strong>}
                     {!inStock || !orderable(product) ?
                       <RequestButton primary stock={!inStock} description={description || product.name} partId={product.id} className="w-full" />
@@ -439,30 +458,29 @@ export default function ProductDetailPage() {
             </div>
 
             {Object.values(product.technicalSpecs).some(Boolean) && (
-            <div className="mt-12">
-              <h2 className="section-title mb-6">Tehnička specifikacija</h2>
-              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-                {Object.entries(product.technicalSpecs).map(([key, value], index) => (
-                  value && (
-                    <div key={key} className="bg-panel border border-white/10 rounded-xl p-5 [overflow-wrap:anywhere]">
-                      <h3 className="text-sm font-semibold text-neutral-400 uppercase tracking-wide mb-2">
-                        Specifikacija {index + 1}
-                      </h3>
-                      <p className="text-white">{value}</p>
-                    </div>
-                  )
-                ))}
-              </div>
+            <div className="mt-10 sm:mt-14">
+              <h2 className="section-title mb-5">Tehnička specifikacija</h2>
+              <ul className="grid overflow-hidden rounded-xl border border-white/10 bg-panel md:grid-cols-2 md:gap-x-8 md:px-6">
+                {Object.entries(product.technicalSpecs).filter(([, value]) => value).map(([key, value]) => {
+                  // Specs are free text. Many are written as "Prečnik: 94 mm".
+                  const [, name, rest] = value.match(/^([^:]{2,40}):\s*(\S.*)$/) ?? [];
+                  return (
+                    <li key={key} className="-mt-px flex flex-wrap justify-between gap-x-4 gap-y-1 border-t border-white/10 px-4 py-3.5 text-sm [overflow-wrap:anywhere] sm:text-base md:px-0">
+                      {name ? <><span className="text-neutral-400">{name}</span><span className="font-semibold text-white">{rest}</span></> : <span className="text-white">{value}</span>}
+                    </li>
+                  );
+                })}
+              </ul>
             </div>
             )}
 
             {recommendations.length > 0 && (
-              <section className="mt-12 sm:mt-16">
+              <section className="mt-10 sm:mt-14">
                 <h2 className="section-title">Povezani dijelovi</h2>
                 <p className="mb-5 mt-2 text-sm text-neutral-300">Provjerite odgovara li kataloški broj vašem stroju.</p>
-                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                <div className="scrollbar-hide -mx-4 flex snap-x scroll-px-4 gap-3 overflow-x-auto px-4 py-1 sm:mx-0 sm:grid sm:grid-cols-3 sm:gap-4 sm:overflow-visible sm:px-0">
                   {recommendations.map((item,index) => (
-                    <div className="grid grid-rows-[auto_1fr] gap-2" key={item.id}>
+                    <div className="grid w-[68%] shrink-0 snap-start grid-rows-[auto_1fr] gap-2 sm:w-auto" key={item.id}>
                       <span className="text-xs font-semibold uppercase tracking-wide text-orange-300">{item.reason}</span>
                       <ProductCard part={item} cardIndex={index} />
                     </div>
@@ -474,7 +492,7 @@ export default function ProductDetailPage() {
         </div>
       </main>
       <Footer />
-      <div className="h-16 bg-shell lg:hidden" />
+      <div className="h-16 bg-[#0b0d0e] lg:hidden" />
 
       {lightboxOpen && (
         <ImageLightbox 

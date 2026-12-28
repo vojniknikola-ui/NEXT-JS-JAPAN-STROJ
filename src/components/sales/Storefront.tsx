@@ -20,11 +20,11 @@ export function AskSales({query,product}:Start) {
 
 export function SalesButton({mobile = false}: {mobile?: boolean}) {
   const open = useContext(Sales);
-  return <button type="button" aria-label="Razgovor s prodajom" aria-haspopup="dialog" onClick={()=>open()}
+  return <button type="button" aria-label="Razgovor s prodajom" title={mobile ? undefined : 'Pitajte za dio'} aria-haspopup="dialog" onClick={()=>open()}
     className={mobile
-      ? 'flex min-h-[58px] flex-col items-center justify-center gap-1 pt-1 text-[11px] font-bold text-brand active:bg-white/5'
-      : 'fixed right-6 bottom-6 z-40 hidden min-h-13 items-center gap-2 rounded-full border border-orange-300/60 bg-brand px-5 text-sm font-extrabold text-black shadow-[0_5px_26px_#0006] transition hover:-translate-y-0.5 hover:bg-orange-400 lg:flex'}>
-    <ChatIcon aria-hidden className="size-6"/>{mobile ? 'Prodaja' : 'Pitajte za dio'}
+      ? 'tab text-brand active:bg-white/5'
+      : 'fixed right-3 bottom-6 z-40 hidden size-13 items-center justify-center gap-2 rounded-full border border-orange-300/60 bg-brand text-sm font-extrabold text-black shadow-[0_5px_26px_#0006] transition hover:-translate-y-0.5 hover:bg-orange-400 lg:flex min-[1640px]:right-6 min-[1640px]:w-auto min-[1640px]:px-5'}>
+    <ChatIcon aria-hidden className="size-6"/>{mobile ? 'Prodaja' : <span className="max-[1639px]:hidden">Pitajte za dio</span>}
   </button>;
 }
 
