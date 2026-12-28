@@ -1,5 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
-import { advance, guided, input, interpretation, question, reply, type State } from '../src/lib/sales/dialogue';
+import { advance, guided, input, interpretation, question, reply, searchable, settle, type State } from '../src/lib/sales/dialogue';
 import { extractContact, salesLead } from '../src/lib/sales/contact';
 import { Availability, type SparePart } from '../src/types';
 
@@ -45,7 +45,7 @@ test('rejects invalid context and discards model prices, invented products and c
   const plan = interpretation.parse({intent:'buy',quantity:2,price:1,products:[{id:999}],addToCart:true});
   expect(plan).toEqual({intent:'buy',quantity:2});
   expect(reply({selected:41,quantity:2},plan,[part],'deepseek').message).toContain('495.00 BAM');
-  expect(reply({code:'XY-12'},plan,[],'deepseek').offer).toBeTruthy();
+  expect(reply({code:'XY-12'},plan,[],'deepseek').products).toEqual([]);
 });
 
 test('never promises fit or availability for an ambiguous or unavailable part', () => {
@@ -143,10 +143,56 @@ test('identifies contact details and keeps numeric part codes searchable',()=>{
   expect(extractContact('Odgovor na test@example.test.')).toBe('test@example.test');
   expect(extractContact('6A320-59930')).toBeUndefined();
   expect(extractContact('0123456789',true)).toBeUndefined();
-  const missing = reply({code:'XY-204'},{intent:'code'},[],'guided');
-  expect(missing.sourcing).toBeTruthy();
   expect(reply({selected:part.id,quantity:5},{intent:'buy'},[part],'deepseek').sourcing).toBeTruthy();
   expect(guided('Možete li nabaviti pumpu?',{}).intent).toBe('sourcing');
+});
+
+function talk(messages:string[], products:SparePart[] = []) {
+  let state:State = {};
+  return messages.map(message => {
+    state = input.parse(JSON.parse(JSON.stringify({message,state}))).state;
+    const plan = guided(message,state);
+    const next = advance(state,plan);
+    const result = reply(next,plan,question(next,plan) || !searchable(next) ? [] : products,'guided');
+    state = result.state;
+    return result;
+  });
+}
+
+test('asks identifying questions before it offers special sourcing',()=>{
+  const steps = talk(['Trebam dva filtera ulja za Kubotu D1105','Nemam oznaku','2015','okrugao, promjer 80 mm, visina 100 mm']);
+  expect(steps.map(s=>s.state.awaiting)).toEqual(['code','year','look','code']);
+  expect(steps.map(s=>!!s.sourcing)).toEqual([false,false,false,true]);
+  expect(steps[3].state).toMatchObject({part:'filter ulja',model:'D1105',quantity:2,year:'2015',look:'okrugao, promjer 80 mm, visina 100 mm'});
+  expect(steps[3].message).toContain('posebnu nabavku');
+});
+
+test('keeps an unmatched number and searches again by part and machine',()=>{
+  const steps = talk(['KM-87200','pumpa vode','Kubota D1105','oko 2012','Ne znam opisati']);
+  expect(steps.map(s=>s.state.awaiting)).toEqual(['part','model','year','look','code']);
+  expect(steps[2].state.code).toBeUndefined();
+  expect(steps[4].sourcing).toBeTruthy();
+  expect(steps[4].message).toContain('KM-87200');
+  expect(talk(['KM-87200']).at(-1)?.message).toContain('nisam našao');
+});
+
+test('guides a customer who cannot name the part and stops once it is found',()=>{
+  const steps = talk(['Ne znam koji je dio','Hlađenje','Ništa od ovoga','curi pored remena, metalno kućište','Kubota KX027-4','Nemam oznaku']);
+  expect(steps.map(s=>s.state.awaiting)).toEqual(['place','kind','look','model','code','code']);
+  expect(steps[1].suggestions).toContain('Pumpa vode');
+  expect(steps.map(s=>!!s.sourcing)).toEqual([false,false,false,false,false,true]);
+  const found = talk(['Ne znam koji je dio','Motor','Filter ulja','Kubota D1105'],[part]).at(-1)!;
+  expect(found.products).toHaveLength(1);
+  expect(found.sourcing).toBeFalsy();
+});
+
+test('skips the questions on request and reads model output as an answer',()=>{
+  expect(talk(['Filter ulja za Kubota D1105','Posebna nabavka']).at(-1)?.sourcing).toBeTruthy();
+  const state:State = {part:'filter ulja',model:'D1105',awaiting:'place'};
+  expect(settle('Pored pumpe',state,{intent:'other',part:'pumpa'})).toMatchObject({intent:'search',note:'Pored pumpe'});
+  expect(settle('Pored pumpe',state,{intent:'other',part:'pumpa'}).part).toBeUndefined();
+  const fresh = advance({...state,asked:['code','year'],look:'okrugao',miss:'XY-12'},{intent:'search',part:'pumpa vode'});
+  expect([fresh.asked,fresh.look,fresh.miss]).toEqual([undefined,undefined,undefined]);
 });
 
 test('orders directly after review and records only the confirmed transcript',async({page})=>{
@@ -175,7 +221,7 @@ test('orders directly after review and records only the confirmed transcript',as
 test('prepares a sourcing request with part, model, quantity and optional deadline',async({page})=>{
   const chat = await openChat(page,320);
   const sent:unknown[]=[];
-  await page.route('**/api/sales',r=>r.fulfill({json:reply({code:'KM-872',brand:'Kubota',model:'D1105',quantity:3},{intent:'code'},[],'guided')}));
+  await page.route('**/api/sales',r=>r.fulfill({json:reply({miss:'KM-872',brand:'Kubota',model:'D1105',quantity:3,year:'2014',asked:['part','place','kind','look','model','code']},{intent:'search'},[],'guided')}));
   await page.route('**/api/requests',r=>{sent.push(r.request().postDataJSON());return r.fulfill({json:{ok:true}});});
   await chat.getByLabel('Poruka prodaji').fill('3 kom. KM-872 za Kubota D1105');
   await chat.getByLabel('Poruka prodaji').press('Enter');
@@ -184,6 +230,7 @@ test('prepares a sourcing request with part, model, quantity and optional deadli
   await expect(form.getByLabel('Dio ili kataloški broj')).toHaveValue('KM-872');
   await expect(form.getByLabel('Marka, model stroja ili motor')).toHaveValue('Kubota D1105');
   await expect(form.getByLabel('Količina')).toHaveValue('3');
+  await expect(form.getByLabel(/Napomena/)).toHaveValue('Godište: 2014');
   await form.getByLabel(/Napomena/).fill('Do petka');
   await form.getByLabel('Telefon ili email').fill('sales@example.test');
   await form.getByRole('button',{name:'Pošalji upit'}).click();
