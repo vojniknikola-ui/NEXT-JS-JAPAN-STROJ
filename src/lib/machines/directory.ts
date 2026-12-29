@@ -44,6 +44,11 @@ export const names = (brand:string) => [brand,...(Object.hasOwn(aliases,brand) ?
 const brands = [...new Set(directory.map(m => m.brand))];
 const brandMap = new Map(brands.flatMap(brand => names(brand).map(v => [machineKey(v),brand] as const)));
 export const canonicalBrand = (brand:string) => brandMap.get(machineKey(brand)) ?? brand.trim();
+// Display form of a stored brand. An empty one is read from the title when it starts with a known make.
+export const cleanBrand = (brand:string | null | undefined, title = '') => {
+  const value = (brand ?? '').trim().replace(/\s+/g,' ');
+  return value ? canonicalBrand(value) : brandMap.get(machineKey(title.trim().split(/\s+/)[0] ?? '')) ?? '';
+};
 // Every spelling that belongs to the same make, as compact keys for exact matching.
 export const brandKeys = (brand:string) => [...new Set(names(canonicalBrand(brand)).map(machineKey).filter(Boolean))];
 const shouting = (value:string) => /[A-Z]/.test(value) && value === value.toUpperCase();

@@ -1,5 +1,6 @@
 import { sql } from "drizzle-orm";
 import { db, withRetry } from "@/db";
+import { cleanBrand } from "@/lib/machines/directory";
 import {
   CATALOG_CATEGORIES,
   isLegacyOstaloCategory,
@@ -260,8 +261,11 @@ async function ensureCatalogColumns(state: CatalogSchemaState) {
     sql`ALTER TABLE parts ADD COLUMN IF NOT EXISTS deleted_at timestamp`,
   ];
 
-  for (const statement of partColumnStatements) {
-    await db.execute(statement);
+  const partColumns = ["brand", "model", "catalog_number", "application", "delivery", "description", "price_without_vat",
+    "price_with_vat", "discount", "currency", "category_id", "image_url", "thumb_url", "blur_data", "spec_1", "spec_2", "spec_3",
+    "spec_4", "spec_5", "spec_6", "spec_7", "spec_json", "is_active", "created_at", "updated_at", "deleted_at"];
+  if (partColumns.some((column) => !state.partsColumns.has(column))) {
+    for (const statement of partColumnStatements) await db.execute(statement);
   }
 
   const partImagesColumnStatements = [
@@ -271,8 +275,8 @@ async function ensureCatalogColumns(state: CatalogSchemaState) {
     sql`ALTER TABLE part_images ADD COLUMN IF NOT EXISTS created_at timestamp DEFAULT now()`,
   ];
 
-  for (const statement of partImagesColumnStatements) {
-    await db.execute(statement);
+  if (["thumb_url", "blur_data", "order", "created_at"].some((column) => !state.partImagesColumns.has(column))) {
+    for (const statement of partImagesColumnStatements) await db.execute(statement);
   }
 }
 
@@ -387,6 +391,19 @@ async function normalizeCatalogData() {
   `);
 }
 
+// Same correction as scripts/normalize-brands.ts: stray spaces, misspelled makes, and a missing make that the title names.
+// Touches only the brand column.
+async function normalizeBrands() {
+  const result = await db.execute(sql`SELECT DISTINCT brand, CASE WHEN trim(COALESCE(brand, '')) = '' THEN title ELSE '' END AS title FROM parts`);
+  for (const row of result.rows as { brand: string | null; title: string }[]) {
+    const brand = cleanBrand(row.brand, row.title);
+    if (!brand || brand === row.brand) continue;
+    await db.execute(row.title
+      ? sql`UPDATE parts SET brand = ${brand} WHERE trim(COALESCE(brand, '')) = '' AND title = ${row.title}`
+      : sql`UPDATE parts SET brand = ${brand} WHERE brand = ${row.brand}`);
+  }
+}
+
 async function ensureIndexes() {
   const indexStatements = [
     sql`CREATE UNIQUE INDEX IF NOT EXISTS parts_sku_idx ON parts (sku)`,
@@ -418,6 +435,7 @@ async function ensureSchemaInternal(): Promise<CatalogSchemaState> {
       await ensureCatalogColumns(existing);
       await migrateLegacySpareParts(existing);
       await normalizeCatalogData();
+      await normalizeBrands();
       await ensureIndexes();
     });
   } catch (error) {

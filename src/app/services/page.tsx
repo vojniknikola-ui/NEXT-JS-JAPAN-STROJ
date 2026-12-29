@@ -60,7 +60,7 @@ export default function ServicesPage() {
             <p className="eyebrow mb-3">Profesionalne usluge</p>
             <h1 className="page-title max-w-[14ch]">Stručnost i preciznost u <span className="text-brand">svakom detalju</span></h1>
             <p className="mt-4 max-w-[52ch] text-sm leading-relaxed text-neutral-200 sm:text-base">
-              Više od 20 godina iskustva u popravci i održavanju građevinskih strojeva.
+              Iskustvo od 1988. godine u popravci i održavanju građevinskih strojeva.
               Koristimo najmoderniju opremu i originalne dijelove za maksimalnu pouzdanost vaših strojeva.
             </p>
           </div>

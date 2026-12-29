@@ -5,11 +5,14 @@ import '@fontsource/barlow-condensed/latin-ext-700.css';
 import './globals.css';
 import Storefront from '@/components/sales/Storefront';
 import ErrorBoundary from '@/components/ErrorBoundary';
+import { Analytics } from '@vercel/analytics/next';
+import { siteUrl } from '@/lib/site';
 import { ToastProvider } from '@/components/ui/ToastProvider';
 
 const description = 'Rezervni dijelovi za građevinske strojeve i motore. Pretražite po nazivu, modelu stroja ili kataloškom broju.';
 
 export const metadata: Metadata = {
+  metadataBase: new URL(siteUrl),
   title: { default: 'JapanStroj - Rezervni dijelovi za građevinske strojeve', template: '%s | JapanStroj' },
   description,
   openGraph: { type: 'website', siteName: 'JapanStroj', locale: 'bs_BA', description },
@@ -33,6 +36,7 @@ export default function RootLayout({
             <Storefront>{children}</Storefront>
           </ErrorBoundary>
         </ToastProvider>
+        <Analytics />
       </body>
     </html>
   );

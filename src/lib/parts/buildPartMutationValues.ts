@@ -1,4 +1,5 @@
 import { partImages, parts } from "@/db/schema";
+import { cleanBrand } from "@/lib/machines/directory";
 import type { ensureCatalogSchema } from "@/lib/parts/ensureCatalogSchema";
 
 type CatalogSchemaState = Awaited<ReturnType<typeof ensureCatalogSchema>>;
@@ -67,7 +68,7 @@ export function buildPartMutationValues(
 
   if (schemaState.partsColumns.has("sku") && data.sku !== undefined) values.sku = data.sku;
   if (schemaState.partsColumns.has("title") && data.title !== undefined) values.title = data.title;
-  if (schemaState.partsColumns.has("brand") && data.brand !== undefined) values.brand = data.brand;
+  if (schemaState.partsColumns.has("brand") && data.brand !== undefined) values.brand = cleanBrand(data.brand);
   if (schemaState.partsColumns.has("model") && data.model !== undefined) values.model = data.model;
   if (schemaState.partsColumns.has("catalog_number") && data.catalogNumber !== undefined) {
     values.catalogNumber = data.catalogNumber;

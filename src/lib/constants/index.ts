@@ -1,7 +1,6 @@
 export const SITE_CONFIG = {
   name: 'JapanStroj',
   description: 'Vaš pouzdan partner za rezervne dijelove građevinskih strojeva',
-  url: 'https://japanstroj.ba',
   ogImage: '/hero.jpg',
 };
 
@@ -9,8 +8,9 @@ export const CONTACT_INFO = {
   phone: '+387 61 936 935',
   phoneClean: '38761936935',
   phoneInternational: '+38761936935',
-  secondaryPhone: '+387 032 740',
-  secondaryPhoneClean: '387032740',
+  secondaryPhone: '+387 32 740 370',
+  secondaryPhoneInternational: '+38732740370',
+  hours: 'Pon–pet 8–16 h, sub 8–12 h',
   email: 'kontakt@japanstroj.com',
   displayEmail: 'kontakt@japanstroj.com',
   address: 'Zvijezda 32, Vareš',

@@ -1,11 +1,11 @@
-import { brandKeys, exactMachine } from '@/lib/machines/directory';
+import { brandKeys, cleanBrand, exactMachine } from '@/lib/machines/directory';
 import { machineCondition } from '@/lib/machines/condition';
 import { origin } from '@/lib/parts/origin';
 import { db } from "@/db";
 import { parts, categories, partImages } from "@/db/schema";
 import { and, asc, desc, eq, gt, ilike, isNull, lt, or, sql, type SQL } from "drizzle-orm";
 import { partCreateSchema } from "@/lib/validation";
-import { revalidatePath } from "next/cache";
+import { refreshCatalog } from "@/lib/parts/store";
 import { requireAdminRole } from "@/lib/auth/adminSession";
 import {
   ensureCatalogSchema,
@@ -444,7 +444,7 @@ export async function GET(req: Request) {
       delete (item as { _effectivePrice?: unknown })._effectivePrice;
       delete (item as { _relevanceScore?: unknown })._relevanceScore;
       const {specJson, ...display} = item;
-      return status === 'active' ? { ...display, originLabel: origin(specJson) } : item;
+      return status === 'active' ? { ...display, brand: cleanBrand(display.brand, display.title), originLabel: origin(specJson) } : item;
     });
 
     let nextCursor: string | null = null;
@@ -574,7 +574,7 @@ export async function POST(req: Request) {
     return createDbErrorResponse(error);
   }
 
-  revalidatePath('/catalog');
+  refreshCatalog();
 
   return Response.json({ id: insertedId }, { status: 201 });
 }

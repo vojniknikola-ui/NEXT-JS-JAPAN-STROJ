@@ -270,15 +270,15 @@ export default function CartPage() {
                     </div>
                     <div className="flex items-start gap-2">
                       <CheckIcon aria-hidden className="mt-0.5 size-4 shrink-0 text-emerald-400" />
-                      <p><strong className="text-white">Garancija kvaliteta</strong> na sve dijelove</p>
+                      <p><strong className="text-white">Provjera kompatibilnosti</strong> po kataloškom broju</p>
                     </div>
                     <div className="flex items-start gap-2">
                       <CheckIcon aria-hidden className="mt-0.5 size-4 shrink-0 text-emerald-400" />
-                      <p><strong className="text-white">Brza obrada</strong> narudžbi u roku 24h</p>
+                      <p><strong className="text-white">Potvrda narudžbe</strong> porukom ili pozivom</p>
                     </div>
                     <div className="flex items-start gap-2">
                       <CheckIcon aria-hidden className="mt-0.5 size-4 shrink-0 text-emerald-400" />
-                      <p><strong className="text-white">24/7 podrška</strong> za sva pitanja</p>
+                      <p><strong className="text-white">Podrška</strong> {CONTACT_INFO.hours}</p>
                     </div>
                   </div>
                 </div>

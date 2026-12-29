@@ -2,7 +2,8 @@ import { db } from "@/db";
 import { parts, partImages } from "@/db/schema";
 import { eq } from "drizzle-orm";
 import { partUpdateSchema } from "@/lib/validation";
-import { revalidatePath } from "next/cache";
+import { cleanBrand } from "@/lib/machines/directory";
+import { refreshCatalog } from "@/lib/parts/store";
 import { requireAdminRole } from "@/lib/auth/adminSession";
 import {
   ensureCatalogSchema,
@@ -92,7 +93,7 @@ export async function GET(_: Request, { params }: { params: Promise<{ id: string
   });
   if (!row || !row.isActive || row.deletedAt) return new Response("Not found", { status: 404 });
 
-  return Response.json(row, {
+  return Response.json({ ...row, brand: cleanBrand(row.brand, row.title) }, {
     headers: {
       'Cache-Control': 'no-store',
     },
@@ -212,7 +213,7 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
     return Response.json({ error: "Dio nije pronađen." }, { status: 404 });
   }
   
-  revalidatePath('/catalog');
+  refreshCatalog();
   
   return Response.json({ ok: true });
 }
@@ -229,7 +230,7 @@ export async function DELETE(_: Request, { params }: { params: Promise<{ id: str
     return createDbErrorResponse(error);
   }
   
-  revalidatePath('/catalog');
+  refreshCatalog();
   
   return Response.json({ ok: true });
 }

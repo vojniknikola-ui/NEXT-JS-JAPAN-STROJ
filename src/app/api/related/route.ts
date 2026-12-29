@@ -1,6 +1,7 @@
 import { sql } from 'drizzle-orm';
 import { db } from '@/db';
 import { origin } from '@/lib/parts/origin';
+import { cleanBrand } from '@/lib/machines/directory';
 
 export async function GET(request: Request) {
   const id = Number(new URL(request.url).searchParams.get('partId'));
@@ -24,7 +25,7 @@ export async function GET(request: Request) {
     ORDER BY model_match DESC, usage_match DESC, brand_match DESC, complementary DESC, id DESC LIMIT 3
   `);
   return Response.json(result.rows.map(({specJson, model_match, usage_match, ...part}) => ({
-    ...part, originLabel: origin(typeof specJson === 'string' ? specJson : null),
+    ...part, brand: cleanBrand(part.brand as string | null, String(part.title)), originLabel: origin(typeof specJson === 'string' ? specJson : null),
     reason: model_match ? 'Isti model' : usage_match ? 'Ista primjena' : 'Isti brend',
   })));
 }

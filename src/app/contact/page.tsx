@@ -19,7 +19,7 @@ const contactLinks = [
   {
     label: 'Telefon',
     value: CONTACT_INFO.secondaryPhone,
-    href: `tel:${CONTACT_INFO.secondaryPhoneClean}`,
+    href: `tel:${CONTACT_INFO.secondaryPhoneInternational}`,
   },
   {
     label: 'Email',
@@ -68,6 +68,10 @@ export default function ContactPage() {
                     </span>
                   </a>
                 ))}
+                <p className="py-3">
+                  <span className="block text-xs font-semibold uppercase tracking-[.16em] text-neutral-400">Radno vrijeme</span>
+                  <span className="mt-1 block font-semibold text-white sm:text-lg">{CONTACT_INFO.hours}</span>
+                </p>
               </div>
             </div>
 
