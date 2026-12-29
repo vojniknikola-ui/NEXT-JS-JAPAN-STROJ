@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { loginBlocked, recordLoginFailure, sameSecret } from "@/lib/auth/loginAttempts";
 import {
   canDeleteAdmin,
   canEditAdmin,
@@ -27,9 +28,9 @@ function resolveRole(username: string, password: string): AdminRole | null {
   const editorPassword = process.env.EDITOR_PASSWORD;
   const readOnlyPassword = process.env.READ_ONLY_PASSWORD;
 
-  if (username === adminUsername && password === adminPassword) return "admin";
-  if (username === editorUsername && password === editorPassword) return "editor";
-  if (username === readOnlyUsername && password === readOnlyPassword) return "read_only";
+  if (username === adminUsername && sameSecret(password, adminPassword)) return "admin";
+  if (username === editorUsername && sameSecret(password, editorPassword)) return "editor";
+  if (username === readOnlyUsername && sameSecret(password, readOnlyPassword)) return "read_only";
   return null;
 }
 
@@ -78,8 +79,12 @@ export async function POST(request: Request) {
   if (!hasSessionSecret()) {
     return NextResponse.json({ error: "Prijava nije podešena. Provjerite postavke administracije na serveru." }, { status: 503 });
   }
+  if (await loginBlocked(request)) {
+    return NextResponse.json({ error: "Previše pokušaja prijave. Pokušajte ponovo za 15 minuta." }, { status: 429 });
+  }
   const role = resolveRole(username, password);
   if (!role) {
+    await recordLoginFailure(request);
     return NextResponse.json(
       { error: "Neispravni pristupni podaci." },
       { status: 401 }

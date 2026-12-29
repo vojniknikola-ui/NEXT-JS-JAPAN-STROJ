@@ -13,8 +13,10 @@ import { checkCart, CartError, samePrices } from "@/lib/checkout";
 import { unitPrice } from "@/lib/pricing";
 import { db, withRetry } from "@/db";
 import { sql } from "drizzle-orm";
+import { limiter } from "@/lib/sales/limits";
 
 export const runtime = "nodejs";
+const allowed = limiter(6);
 
 type GenerateInvoicePayload = {
   cartItems?: unknown;
@@ -33,6 +35,9 @@ function hasValidPhone(value: string) {
 }
 
 export async function POST(request: NextRequest) {
+  if (!allowed(request)) {
+    return NextResponse.json({ error: "Previše zahtjeva. Pokušajte ponovo za minutu." }, { status: 429 });
+  }
   try {
     const payload = (await request.json().catch(() => ({}))) as GenerateInvoicePayload;
 
