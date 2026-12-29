@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import ProductView from '@/components/product/ProductView';
 import JsonLd from '@/components/JsonLd';
+import { manualFor } from '@/lib/manuals/engines';
 import { partById } from '@/lib/parts/store';
 import { fullName, slug } from '@/lib/parts/naming';
 import { available, orderable, unitPrice } from '@/lib/pricing';
@@ -45,6 +46,7 @@ export default async function ProductPage(props: Props) {
   if (!part) return <ProductView key={id} id={id} />;
   const path = `/product/${id}`;
   const price = unitPrice(part);
+  const manual = manualFor(slug(part.brand), slug(part.model));
   const images = [part.imageUrl, ...part.images.map(image => image.url)].filter((url): url is string => Boolean(url));
   return (
     <>
@@ -63,7 +65,7 @@ export default async function ProductPage(props: Props) {
         breadcrumbs([['Rezervni dijelovi', '/dijelovi'],
           ...(part.brand ? [[part.brand, `/dijelovi/${slug(part.brand)}`] as [string, string]] : []), [part.title, path]]),
       ]} />
-      <ProductView key={id} id={id} initial={part} />
+      <ProductView key={id} id={id} initial={part} manual={manual && [`Priručnik za ${manual.brand} ${manual.model}`, `/manuals/${manual.slug}`]} />
     </>
   );
 }

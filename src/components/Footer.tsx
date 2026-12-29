@@ -23,6 +23,7 @@ export default function Footer() {
           <nav aria-label="Informacije" className="flex flex-col items-start [&_a:hover]:text-brand [&_a]:inline-flex [&_a]:min-h-10 [&_a]:items-center">
             <h2 className="mb-1.5 font-bold text-white">Informacije</h2>
             <Link href="/dijelovi">Dijelovi po marki i motoru</Link>
+            <Link href="/manuals">Priručnici za motore</Link>
             <Link href="/services">Strojna obrada i remont</Link>
             <Link href="/uslovi">Uslovi prodaje i dostave</Link>
             <Link href="/privatnost">Politika privatnosti</Link>

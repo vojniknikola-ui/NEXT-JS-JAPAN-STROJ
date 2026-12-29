@@ -89,7 +89,7 @@ function toSparePart(data: PartRecord): SparePart {
   };
 }
 
-export default function ProductView({ id: productId, initial }: { id: number; initial?: PartRecord }) {
+export default function ProductView({ id: productId, initial, manual }: { id: number; initial?: PartRecord; manual?: [label: string, href: string] }) {
   const router = useRouter();
   const toast = useToast();
 
@@ -445,6 +445,7 @@ export default function ProductView({ id: productId, initial }: { id: number; in
                           <><CartIcon className="size-5" /> Dodaj u košaricu</>}
                       </Button>}
                   </div>
+                  {manual && <Link href={manual[1]} className="action action-outline mt-2 w-full">{manual[0]}</Link>}
                   <AskSales product={{id:product.id,name:product.name,catalogNumber:product.catalogNumber}} />
                   {!inStock && <WatchButton id={product.id} />}
                   {(!inStock || orderable(product)) && <RequestButton description={description || product.name} partId={product.id} className="mt-2 w-full" />}

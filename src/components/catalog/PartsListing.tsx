@@ -6,8 +6,8 @@ import type { CatalogPart } from '@/lib/parts/store';
 
 type Crumb = [name: string, href: string];
 
-export default function PartsListing({ title, intro, trail, links, parts, request }: {
-  title: string; intro: string; trail: Crumb[]; links?: { label: string; items: Crumb[] }; parts: CatalogPart[]; request: string;
+export default function PartsListing({ title, intro, trail, links, parts, request, manual }: {
+  title: string; intro: string; trail: Crumb[]; links?: { label: string; items: Crumb[] }; parts: CatalogPart[]; request: string; manual?: Crumb;
 }) {
   return (
     <PageShell page="catalog">
@@ -21,6 +21,7 @@ export default function PartsListing({ title, intro, trail, links, parts, reques
       </nav>
       <h1 className="page-title">{title}</h1>
       <p className="mt-4 max-w-[70ch] text-sm leading-relaxed text-neutral-300 sm:text-base">{intro}</p>
+      {manual && <Link href={manual[1]} className="action action-outline mt-5">{manual[0]}</Link>}
       {links && links.items.length > 0 && (
         <nav aria-label={links.label} className="mt-6">
           <h2 className="mb-3 text-sm font-bold text-white">{links.label}</h2>
