@@ -40,7 +40,7 @@ export default function CatalogView({ initial }: { initial?: PartsApiResponse })
   const urlQuery = params.get('q') ?? '';
   const [searchQuery, setTypedQuery] = useState(urlQuery);
   // The router reports our own address changes late. Follow the address only when something else changed it.
-  const written = useRef<string[]>([]);
+  const written = useRef<string[]>([urlQuery]);
   useEffect(() => {
     const index = written.current.indexOf(urlQuery);
     if (index >= 0) written.current.splice(0, index);

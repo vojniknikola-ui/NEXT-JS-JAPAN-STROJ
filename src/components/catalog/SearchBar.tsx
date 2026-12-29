@@ -1,4 +1,4 @@
-import { useRef } from 'react';
+import { useEffect, useRef } from 'react';
 import type { PartData } from './ProductCard';
 import { useSuggestions } from './Suggestions';
 import { SearchIcon, XIcon } from '@/lib/icons';
@@ -12,6 +12,12 @@ interface SearchBarProps {
 export default function SearchBar({ searchQuery, setSearchQuery, results }: SearchBarProps) {
   const {field,suggestions} = useSuggestions(searchQuery,results);
   const input = useRef<HTMLInputElement>(null);
+  // The page is visible before its scripts are ready. Pick up what was typed in the meantime.
+  useEffect(() => {
+    const typed = input.current?.value ?? '';
+    if (typed !== searchQuery) setSearchQuery(typed);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   return (
     <div role="search" className="relative flex min-h-[50px] flex-1 items-center gap-3 rounded-lg border border-white/20 bg-panel pl-4 pr-1 focus-within:border-brand focus-within:ring-2 focus-within:ring-brand/25">
