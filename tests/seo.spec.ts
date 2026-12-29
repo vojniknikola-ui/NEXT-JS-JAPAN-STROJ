@@ -46,3 +46,36 @@ test('robots, legal pages, old links and security headers are in place', async (
   expect(headers['x-powered-by']).toBeUndefined();
   expect((await request.post('/api/seed')).status()).toBe(404);
 });
+
+test('engine manuals open, keep the page layout on a phone and offer the parts', async ({ page, request }) => {
+  const stocked = await serverHasCatalog(request);
+  const map = await (await request.get('/sitemap.xml')).text();
+  const paths = [...new Set(map.match(/\/manuals\/[^<]+/g))];
+  expect(paths).toHaveLength(6);
+  await page.setViewportSize({ width: 360, height: 780 });
+  for (const path of paths) {
+    await page.goto(path);
+    await expect(page.locator('h1')).toHaveCount(1);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth), path).toBeLessThanOrEqual(360);
+    // Every link inside the guide must have a target.
+    expect(await page.evaluate(() => [...document.querySelectorAll('main a[href^="#"]')].filter(a => !document.getElementById(a.getAttribute('href')!.slice(1))).length), path).toBe(0);
+    if (stocked) expect(await page.locator('#popravke a[href^="/product/"]').count(), path).toBeGreaterThan(3);
+  }
+  expect((await request.get('/manuals/nema')).status()).toBe(404);
+  await page.goto(paths[0]);
+  await page.getByRole('button', { name: 'Zatraži ponudu' }).first().click();
+  await expect(page.getByRole('dialog').getByRole('textbox').first()).toHaveValue(/Zamjena dihtunga glave, motor Kubota V2203/);
+});
+
+test('catalog keeps a search typed before the scripts are ready', async ({ page, request }) => {
+  test.skip(!await serverHasCatalog(request), 'Needs a server with a catalogue.');
+  let release = () => {};
+  const ready = new Promise<void>(resolve => { release = resolve; });
+  await page.route('**/_next/static/chunks/**', async route => { await ready; await route.continue(); });
+  await page.goto('/catalog', { waitUntil: 'commit' });
+  const search = page.getByTestId('catalog-search');
+  await search.fill('nepostojeci12345');
+  release();
+  await expect(page.getByText('Nema rezultata')).toBeVisible();
+  await expect(search).toHaveValue('nepostojeci12345');
+});
