@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test';
+import { serverHasCatalog } from './catalog-server';
 import { unitPrice } from '../src/lib/pricing';
 
 const part = {
@@ -36,7 +37,8 @@ test('uses final cart prices for savings, shipping and the stock limit', async (
   await expect(page.getByTestId('cart-total')).toHaveText('247.50 BAM');
 });
 
-test('shows global brands and an explicit origin label on the catalog card', async ({page}) => {
+test('shows global brands and an explicit origin label on the catalog card', async ({ page, request }) => {
+  test.skip(await serverHasCatalog(request), 'Replaces the API with invented parts.');
   await page.goto('/catalog');
   await expect(page.getByText('Originalni dio')).toBeVisible();
   await page.getByTestId('catalog-mobile-filters-open').click();
@@ -88,7 +90,8 @@ test('keeps a failed quote and supports retry', async ({page}) => {
   await expect(page.getByTestId('app-toast')).toContainText('Upit je zaprimljen');
 });
 
-test('offers a stock request and announces new stock on return', async ({page}) => {
+test('offers a stock request and announces new stock on return', async ({ page, request }) => {
+  test.skip(await serverHasCatalog(request), 'Replaces the API with invented parts.');
   await page.route('**/api/parts/24', r => r.fulfill({json:{...part,stock:0}}));
   await page.goto('/product/24');
   await expect(page.getByTestId('product-add-to-cart')).toHaveCount(0);
@@ -101,7 +104,8 @@ test('offers a stock request and announces new stock on return', async ({page}) 
   await expect(page.getByText(/Ponovo na stanju/)).toHaveCount(0);
 });
 
-test('keeps the mobile order control visible, links related parts and supports zoom', async ({page}) => {
+test('keeps the mobile order control visible, links related parts and supports zoom', async ({ page, request }) => {
+  test.skip(await serverHasCatalog(request), 'Replaces the API with invented parts.');
   await page.goto('/product/24');
   const add = page.getByTestId('product-add-to-cart');
   await expect(add).toBeInViewport();

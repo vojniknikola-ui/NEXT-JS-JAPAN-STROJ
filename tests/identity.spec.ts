@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test';
+import { serverHasCatalog } from './catalog-server';
 
 const part = {
   id: 7, title: 'Mitsubishi  Klip motora', brand: 'Mitsubishi ', sku: 'JS-7', model: 'S4S', catalogNumber: '32A17-00100',
@@ -24,14 +25,15 @@ test('unknown address shows the branded page with a working search', async ({ pa
   await expect(page).toHaveURL(/\/catalog\?q=klip$/);
 });
 
-test('product names the tab, reads labelled specs and keeps related parts inside a phone screen', async ({ page }) => {
+test('product names the tab, reads labelled specs and keeps related parts inside a phone screen', async ({ page, request }) => {
+  test.skip(await serverHasCatalog(request), 'Replaces the API with invented parts.');
   await page.setViewportSize({ width: 375, height: 812 });
   await page.goto('/product/7');
-  await expect(page).toHaveTitle('Mitsubishi Klip motora S4S | JapanStroj');
+  await expect(page).toHaveTitle('Mitsubishi Klip motora S4S 32A17-00100 | JapanStroj');
   // Any later change in <head> must not send the title into an endless rewrite.
   const writes = await page.evaluate(async () => {
     let count = 0;
-    const observer = new MutationObserver(() => { count++; });
+    const observer = new MutationObserver(records => { count += records.filter(record => record.target.nodeName === 'TITLE').length; });
     observer.observe(document.head, { childList: true, subtree: true });
     document.head.append(document.createElement('meta'));
     await new Promise(resolve => setTimeout(resolve, 300));

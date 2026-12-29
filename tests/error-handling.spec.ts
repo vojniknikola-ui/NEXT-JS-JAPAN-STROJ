@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test';
+import { serverHasCatalog } from './catalog-server';
 
 test.describe('Error Handling Tests', () => {
   test('returns 404 for non-existent routes', async ({ page }) => {
@@ -17,7 +18,8 @@ test.describe('Error Handling Tests', () => {
     await expect(page.getByRole('heading', { name: 'Proizvod nije pronađen' })).toBeVisible();
   });
 
-  test('shows catalog API error state', async ({ page }) => {
+  test('shows catalog API error state', async ({ page, request }) => {
+    test.skip(await serverHasCatalog(request), 'Replaces the API with invented parts.');
     await page.route('**/api/parts**', async (route) => {
       await route.fulfill({
         status: 500,

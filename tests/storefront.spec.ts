@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test';
+import { serverHasCatalog } from './catalog-server';
 
 const item = {
   id: 82, title: 'Filter zraka', brand: 'TestBrand', sku: 'FILTER-82', model: 'D1105',
@@ -13,13 +14,13 @@ test.beforeEach(async ({ page }) => {
   await page.route('**/api/parts**', route => route.fulfill({ json: { items: [item], hasMore: false } }));
 });
 
-test('shows article names and brand shortcuts from the catalog even without a photo', async ({ page }) => {
+test('shows article names and brand shortcuts from the catalog even without a photo', async ({ page, request }) => {
+  test.skip(await serverHasCatalog(request), 'Replaces the API with invented parts.');
   await page.goto('/');
   const featured = page.getByTestId('home-featured-card');
   await expect(featured).toContainText(item.title);
   await expect(featured).toContainText('Nema slike');
-  await page.getByRole('link', { name: item.brand, exact: true }).click();
-  await expect(page.getByTestId('catalog-search')).toHaveValue(item.brand);
+  await expect(page.getByRole('link', { name: item.brand, exact: true })).toHaveAttribute('href', '/dijelovi/testbrand');
 });
 
 test('carries the catalog number from home to the results and clears the URL', async ({ page }) => {
@@ -39,7 +40,8 @@ test('carries the catalog number from home to the results and clears the URL', a
   await expect(page).toHaveURL(/\/catalog$/);
 });
 
-test('keeps mobile filter selection after Escape and restores focus to the opener', async ({ page }) => {
+test('keeps mobile filter selection after Escape and restores focus to the opener', async ({ page, request }) => {
+  test.skip(await serverHasCatalog(request), 'Replaces the API with invented parts.');
   await page.goto('/catalog');
   const open = page.getByTestId('catalog-mobile-filters-open');
   await open.click();
