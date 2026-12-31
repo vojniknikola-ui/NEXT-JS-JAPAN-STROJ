@@ -1,8 +1,8 @@
-import { del, put } from "@vercel/blob";
+import { del } from "@vercel/blob";
 import { requireAdminRole } from "@/lib/auth/adminSession";
-export const runtime = "nodejs";
+import { storeImage } from "@/lib/images";
 
-import sharp from "sharp";
+export const runtime = "nodejs";
 
 export async function POST(req: Request) {
   const auth = requireAdminRole(req, ["admin", "editor"]);
@@ -12,44 +12,7 @@ export async function POST(req: Request) {
   const file = form.get("file") as File | null;
   if (!file) return new Response("file missing", { status: 400 });
 
-  const buffer = Buffer.from(await file.arrayBuffer());
-  
-  // 1. Generate display-safe WebP with capped dimensions.
-  const optimizedBuffer = await sharp(buffer)
-    .rotate()
-    .resize({ width: 1400, height: 1400, fit: "inside", withoutEnlargement: true })
-    .webp({ quality: 80, effort: 5 })
-    .toBuffer();
-
-  // 2. Generate compact catalog thumbnail.
-  const thumbBuffer = await sharp(buffer)
-    .rotate()
-    .resize({ width: 320, height: 320, fit: "inside", withoutEnlargement: true })
-    .webp({ quality: 68, effort: 5 })
-    .toBuffer();
-
-  // 3. Generate blur placeholder
-  const blurBuffer = await sharp(buffer)
-    .rotate()
-    .resize(10, 10, { fit: "inside" })
-    .webp({ quality: 20 })
-    .blur()
-    .toBuffer();
-  
-  const blurData = `data:image/webp;base64,${blurBuffer.toString("base64")}`;
-
-  const baseName = `parts/${Date.now()}`;
-  
-  const [blobOriginal, blobThumb] = await Promise.all([
-    put(`${baseName}-main.webp`, optimizedBuffer, { access: "public", addRandomSuffix: true }),
-    put(`${baseName}-thumb.webp`, thumbBuffer, { access: "public", addRandomSuffix: true })
-  ]);
-
-  return Response.json({ 
-    url: blobOriginal.url, 
-    thumbUrl: blobThumb.url,
-    blurData
-  });
+  return Response.json(await storeImage(Buffer.from(await file.arrayBuffer())));
 }
 
 export async function DELETE(req: Request) {

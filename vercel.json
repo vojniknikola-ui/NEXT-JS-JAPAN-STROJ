@@ -1,5 +1,8 @@
 {
   "functions": {
+    "src/app/api/admin/intake/**/*.ts": {
+      "maxDuration": 180
+    },
     "src/app/api/**/*.ts": {
       "maxDuration": 60
     }

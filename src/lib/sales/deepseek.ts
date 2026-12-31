@@ -35,8 +35,8 @@ export async function reserveResearch() {
   return used.rows.length === 1;
 }
 
-const endpoint = 'https://openrouter.ai/api/v1/chat/completions';
-const headers = (key: string) => ({'Authorization':`Bearer ${key}`,'Content-Type':'application/json','X-OpenRouter-Title':'JapanStroj'});
+export const endpoint = 'https://openrouter.ai/api/v1/chat/completions';
+export const headers = (key: string) => ({'Authorization':`Bearer ${key}`,'Content-Type':'application/json','X-OpenRouter-Title':'JapanStroj'});
 export async function completion(body: object, signal: AbortSignal, timeout: number): Promise<unknown> {
   const key = process.env.OPENROUTER_API_KEY?.trim();
   if (!key) return;
@@ -95,6 +95,15 @@ export function sensitive(value: string) {
   return /@|https?:|www\.|sk-[a-z0-9-]{8,}|bearer\s|(?:\+?\d[\s()./-]*){8,}|\b(?:adresa|stanujem|zovem se|moje ime|telefon mi|lozinka|password)\b/i.test(value);
 }
 
+const errors: Record<number,string> = {
+  401:'OpenRouter nije prihvatio ključ. Provjerite je li važeći i ponovite objavu nakon izmjene.',
+  402:'Provjerite raspoloživi kredit i limit ključa na OpenRouteru.',
+  403:'OpenRouter je odbio pristup. Provjerite dozvole za model.',
+  404:'Model ili pružalac usluge trenutno nije dostupan s ovim postavkama.',
+  429:'OpenRouter je ograničio broj poziva. Pokušajte kasnije.',
+};
+export const providerError = (status: number) => errors[status] ?? 'OpenRouter trenutno ne može obraditi poziv. Pokušajte ponovo.';
+
 async function requestPlan(message: string, state: State, signal: AbortSignal): Promise<{plan?: Plan; error?: string}> {
   const key = process.env.OPENROUTER_API_KEY?.trim();
   const context = {part:state.part,detail:state.detail,brand:state.brand,model:state.model,code:state.code,quantity:state.quantity,
@@ -119,14 +128,7 @@ async function requestPlan(message: string, state: State, signal: AbortSignal): 
       }),
     });
     if (!response.ok) {
-      const errors: Record<number,string> = {
-        401:'OpenRouter nije prihvatio ključ. Provjerite je li važeći i ponovite objavu nakon izmjene.',
-        402:'Provjerite raspoloživi kredit i limit ključa na OpenRouteru.',
-        403:'OpenRouter je odbio pristup. Provjerite dozvole za model.',
-        404:'Model ili pružalac usluge trenutno nije dostupan s ovim postavkama.',
-        429:'OpenRouter je ograničio broj poziva. Pokušajte kasnije.',
-      };
-      return {error:errors[response.status] ?? 'OpenRouter trenutno ne može obraditi poziv. Pokušajte ponovo.'};
+      return {error:providerError(response.status)};
     }
     const content = (await response.json()).choices?.[0]?.message?.content;
     if (typeof content !== 'string' || content.length > 3000) return invalid;

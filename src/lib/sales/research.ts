@@ -21,11 +21,11 @@ Koristite samo brojeve koji doslovno pišu u pronađenim izvorima. Ne izmišljaj
 Vratite samo JSON: {"suggestions":[{"name":"filter ulja","brand":"Kubota","number":"...","alternatives":[{"brand":"...","number":"..."}]}]}
 Prvi je onaj koji izvori izričito vežu uz navedeni model. Drugi ili treći dodajte samo ako se za isti model zaista koriste različite izvedbe. Ne nudite dijelove za druge motore iste marke. name je kratak naziv na bosanskom. Ako ništa pouzdano ne nađete, vratite {"suggestions":[]}. Bez cijena i bez tvrdnji o zalihi.`;
 
-const flexible = (value: string) => {
+export const flexible = (value: string) => {
   const chars = normalize(value).replace(/[^a-z0-9]/g,'').split('').join('[\\s./_-]*');
   return new RegExp(`(?:^|[^a-z0-9])${chars}(?:[^a-z0-9]|$)`);
 };
-const safeUrl = (value: string) => { try { return /^https?:$/.test(new URL(value).protocol); } catch { return false; } };
+export const safeUrl = (value: string) => { try { return /^https?:$/.test(new URL(value).protocol); } catch { return false; } };
 
 const longest = 400;
 // Table rows, list items and sentences. A long unbroken text is reduced to the surroundings of the number.
@@ -97,8 +97,8 @@ async function cache() {
   await ready;
 }
 
-type Message = {content?: unknown; annotations?: {type?: string; url_citation?: Partial<Citation>}[]};
-function citationsOf(message?: Message): Citation[] {
+export type Message = {content?: unknown; annotations?: {type?: string; url_citation?: Partial<Citation>}[]};
+export function citationsOf(message?: Message): Citation[] {
   return (Array.isArray(message?.annotations) ? message.annotations : []).flatMap(a => {
     const c = a?.url_citation;
     return typeof c?.url === 'string' ? [{url: c.url, title: String(c.title ?? ''), content: String(c.content ?? '')}] : [];

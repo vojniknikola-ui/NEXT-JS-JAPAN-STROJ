@@ -1,6 +1,8 @@
 "use client";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Image from "next/image";
+import Intake from '@/components/intake/Intake';
+import { normalizeSku } from '@/lib/parts/naming';
 import MachinePicker from '@/components/machines/MachinePicker';
 import SalesInbox from '@/components/sales/SalesInbox';
 import Overview from '@/components/shop/Overview';
@@ -152,9 +154,6 @@ const getErrorMessage = (error: unknown, fallback: string): string => {
   return fallback;
 };
 
-const normalizeSku = (value: string): string =>
-  value.trim().replace(/\s+/g, "-").toUpperCase();
-
 type ApiErrorPayload = {
   error?: string;
   detail?: string;
@@ -303,9 +302,22 @@ export default function AdminParts() {
   const validSortFields: SortField[] = ['id', 'sku', 'brand', 'model', 'title', 'stock', 'priceWithoutVAT', 'priceWithVAT', 'createdAt', 'updatedAt'];
   const canRead = authPermissions.canRead;
   const canEdit = authPermissions.canEdit;
-  const [showChats, setShowChats] = useState(false);
+  const [view, setView] = useState<'shop' | 'intake' | 'chat'>('shop');
   const [openChats, setOpenChats] = useState(0);
-  const inbox = canEdit && showChats;
+  const [openDrafts, setOpenDrafts] = useState(0);
+  const inbox = canEdit && view === 'chat';
+  const intake = authRole === 'admin' && view === 'intake';
+  const catalog = !inbox && !intake;
+  const tabs = authRole === 'admin' ? ['shop', 'intake', 'chat'] as const : ['shop', 'chat'] as const;
+  // The address keeps "#novi", so a phone can have a shortcut straight to the new part screen.
+  const show = (next: typeof view) => {
+    setView(next);
+    window.history.replaceState(null, '', next === 'intake' ? '#novi' : window.location.pathname);
+  };
+  useEffect(() => {
+    // The address is only known in the browser.
+    if (window.location.hash === '#novi') setView('intake');
+  }, []);
   const canDelete = authPermissions.canDelete;
 
   const clearFieldError = (field: string) => {
@@ -1082,31 +1094,42 @@ export default function AdminParts() {
               Odjava
             </button>
           </div>
-          <h1 className="page-title">{inbox ? 'Razgovori s kupcima' : 'Upravljanje rezervnim dijelovima'}</h1>
+          <h1 className="page-title">{inbox ? 'Razgovori s kupcima' : intake ? 'Novi dio' : 'Upravljanje rezervnim dijelovima'}</h1>
           <p className="max-w-2xl text-sm text-neutral-400">
-            {inbox ? 'Pregledajte narudžbe, posebne nabavke i kontakte koje su kupci poslali iz chata.' : 'Pregledajte zalihe, odgovorite na upite i ažurirajte katalog.'}
+            {inbox ? 'Pregledajte narudžbe, posebne nabavke i kontakte koje su kupci poslali iz chata.'
+              : intake ? 'Slikajte telefonom, a pregledajte i doradite na telefonu ili računaru.' : 'Pregledajte zalihe, odgovorite na upite i ažurirajte katalog.'}
           </p>
         </div>
 
-        {canEdit && <div role="tablist" aria-label="Administracija" className="inline-flex max-w-full gap-1 rounded-2xl border border-white/10 bg-panel p-1"
+        {canEdit && <div role="tablist" aria-label="Administracija" className="inline-flex max-w-full flex-wrap gap-1 rounded-2xl border border-white/10 bg-panel p-1"
           onKeyDown={event => {
             if (!['ArrowRight','ArrowLeft'].includes(event.key)) return;
             event.preventDefault();
-            setShowChats(!inbox);
-            document.getElementById(inbox?'shop-tab':'chat-tab')?.focus();
+            const at = tabs.findIndex(tab => tab === (inbox ? 'chat' : intake ? 'intake' : 'shop'));
+            const next = tabs[(at + (event.key === 'ArrowRight' ? 1 : tabs.length - 1)) % tabs.length];
+            show(next);
+            document.getElementById(`${next}-tab`)?.focus();
           }}>
-          <button id="shop-tab" role="tab" aria-controls="shop-panel" aria-selected={!inbox} tabIndex={inbox?-1:0}
-            className={`action px-3 ${!inbox?'action-primary':'text-neutral-300 hover:text-white'}`}
-            onClick={()=>setShowChats(false)}>Katalog i prodaja</button>
+          <button id="shop-tab" role="tab" aria-controls="shop-panel" aria-selected={catalog} tabIndex={catalog?0:-1}
+            className={`action px-3 ${catalog?'action-primary':'text-neutral-300 hover:text-white'}`}
+            onClick={()=>show('shop')}>Katalog i prodaja</button>
+          {authRole === 'admin' && <button id="intake-tab" role="tab" aria-controls="intake-panel" aria-selected={intake} tabIndex={intake?0:-1}
+            className={`action px-3 ${intake?'action-primary':'text-neutral-300 hover:text-white'}`}
+            onClick={()=>show('intake')}>Novi dio (AI)
+            {!intake && openDrafts>0 && <span className="rounded-full bg-orange-300 px-2 text-xs text-black" aria-label={`${openDrafts} nacrta`}>{openDrafts}</span>}
+          </button>}
           <button id="chat-tab" role="tab" aria-controls="chat-panel" aria-selected={inbox} tabIndex={inbox?0:-1}
             className={`action px-3 ${inbox?'action-primary':'text-neutral-300 hover:text-white'}`}
-            onClick={()=>setShowChats(true)}>Razgovori
+            onClick={()=>show('chat')}>Razgovori
             {!inbox && openChats>0 && <span className="rounded-full bg-orange-300 px-2 text-xs text-black" aria-label={`${openChats} otvorenih`}>{openChats}</span>}
           </button>
         </div>}
+        {authRole === 'admin' && <div role="tabpanel" id="intake-panel" aria-labelledby="intake-tab" hidden={!intake}>
+          <Intake active={intake} cats={cats} onCount={setOpenDrafts} onAdded={() => void refresh()} onFind={sku => { setQ(sku); show('shop'); void refresh(sku); }} />
+        </div>}
         {canEdit && <div role="tabpanel" id="chat-panel" aria-labelledby="chat-tab" hidden={!inbox}>{inbox && <SalesInbox />}</div>}
-        <div role={canEdit?'tabpanel':undefined} id="shop-panel" aria-labelledby={canEdit?'shop-tab':undefined} hidden={inbox} className="space-y-7 sm:space-y-9">
-        {!inbox && <Overview onOpenChats={setOpenChats} canEdit={canEdit} updating={saving || loading} />}
+        <div role={canEdit?'tabpanel':undefined} id="shop-panel" aria-labelledby={canEdit?'shop-tab':undefined} hidden={!catalog} className="space-y-7 sm:space-y-9">
+        {catalog && <Overview onOpenChats={setOpenChats} canEdit={canEdit} updating={saving || loading} />}
         {/* Filters and Search */}
         <div className="flex flex-col gap-4">
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
