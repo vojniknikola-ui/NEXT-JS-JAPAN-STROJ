@@ -15,7 +15,7 @@ export const metadata: Metadata = {
   metadataBase: new URL(siteUrl),
   title: { default: 'JapanStroj - Rezervni dijelovi za građevinske strojeve', template: '%s | JapanStroj' },
   description,
-  openGraph: { type: 'website', siteName: 'JapanStroj', locale: 'bs_BA', description },
+  openGraph: { type: 'website', siteName: 'JapanStroj', locale: 'bs_BA' }, // Each page fills in its own title and description.
 };
 
 export const viewport: Viewport = {

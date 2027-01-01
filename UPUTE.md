@@ -41,7 +41,7 @@ npm install
 
 ```env
 DATABASE_URL=postgresql://user:password@ep-xxx.neon.tech/dbname?sslmode=require
-ADMIN_PASSWORD=citybar
+ADMIN_PASSWORD=<vlastita-jaka-lozinka>
 BLOB_READ_WRITE_TOKEN=vercel_blob_rw_xxxxxxxxxxxx
 NEXT_PUBLIC_BASE_URL=http://localhost:3000
 ```
@@ -260,7 +260,7 @@ Vercel automatski build i deploy na svaki push.
 
 4. **Admin login**:
    - Idi na `/admin/login`
-   - Unesi password (`citybar` ili vrijednost iz `ADMIN_PASSWORD`)
+   - Unesi password (vrijednost iz `ADMIN_PASSWORD`)
    - Očekujem: Redirect na `/admin/parts`
 
 5. **Upload slika**:

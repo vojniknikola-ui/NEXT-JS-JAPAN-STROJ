@@ -5,12 +5,17 @@ const host = process.env.VERCEL_PROJECT_PRODUCTION_URL;
 export const siteUrl = (process.env.NEXT_PUBLIC_SITE_URL || `https://${host || 'next-js-japan-stroj.vercel.app'}`).replace(/\/+$/, '');
 export const absolute = (path: string) => new URL(path, siteUrl).toString();
 
+// A page that sets its own Open Graph data loses the shared picture, so it has to name it.
+export const shareImage = { url: '/opengraph-image.jpg', width: 1200, height: 630, alt: 'JapanStroj - Rezervni dijelovi za građevinske strojeve' };
+
 export const business = {
   '@type': 'AutoPartsStore',
   '@id': `${siteUrl}/#firma`,
   name: 'JapanStroj',
+  alternateName: 'Japan Stroj',
   url: siteUrl,
-  image: absolute('/opengraph-image.jpg'),
+  logo: absolute('/apple-icon.png'),
+  image: absolute(shareImage.url),
   telephone: [CONTACT_INFO.phoneInternational, CONTACT_INFO.secondaryPhoneInternational],
   email: CONTACT_INFO.email,
   address: { '@type': 'PostalAddress', streetAddress: 'Zvijezda 32', addressLocality: 'Vareš', addressCountry: 'BA' },

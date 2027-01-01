@@ -35,6 +35,24 @@ test('missing parts and makes return 404, and searches stay out of the index', a
   expect(await (await request.get('/catalog?q=klip')).text()).toContain('content="noindex, follow"');
 });
 
+test('a shared link shows the text of its own page and a picture that opens', async ({ request }) => {
+  const meta = (html: string, name: string) => html.match(new RegExp(`<meta (?:name|property)="${name}" content="([^"]*)"`))?.[1];
+  const product = (await (await request.get('/sitemap.xml')).text()).match(/\/product\/\d+/)?.[0];
+  for (const path of ['/', '/catalog', '/dijelovi', '/services', '/contact', '/manuals', '/manuals/kubota-v2203', ...(product ? [product] : [])]) {
+    const html = await (await request.get(path)).text();
+    expect(meta(html, 'og:description'), path).toBe(meta(html, 'description'));
+    expect(meta(html, 'description')!.length, path).toBeLessThanOrEqual(170);
+    const image = meta(html, 'og:image')!;
+    expect(image, path).toMatch(/^https:/);
+    if (image.includes('/opengraph-image')) expect((await request.get(new URL(image).pathname)).headers()['content-type'], path).toBe('image/jpeg');
+  }
+});
+
+test('visitors cannot list hidden parts', async ({ request }) => {
+  test.skip(!await serverHasCatalog(request), 'Needs a server with a catalogue.');
+  expect((await (await request.get('/api/parts?status=inactive')).json()).items).toEqual([]);
+});
+
 test('robots, legal pages, old links and security headers are in place', async ({ request }) => {
   expect(await (await request.get('/robots.txt')).text()).toContain('/sitemap.xml');
   for (const path of ['/uslovi', '/privatnost', '/dijelovi']) expect((await request.get(path)).status(), path).toBe(200);

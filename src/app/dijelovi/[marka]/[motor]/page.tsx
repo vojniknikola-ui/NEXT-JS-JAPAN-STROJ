@@ -23,7 +23,7 @@ export async function generateMetadata(props: Props): Promise<Metadata> {
   const { brand, model, name } = await load(props);
   return {
     title: `Dijelovi za ${name}`,
-    description: `Rezervni dijelovi za motor ${name}: ${kindsOf(model.parts)}. Cijene, zalihe i kataloški brojevi.`,
+    description: `Rezervni dijelovi za motor ${name}: ${kindsOf(model.parts, 4)}. Cijene, zalihe i kataloški brojevi.`,
     alternates: { canonical: `/dijelovi/${brand.slug}/${model.slug}` },
     // A page with one part says nothing the part's own page does not.
     ...(model.parts.length < 2 && { robots: { index: false, follow: true } }),

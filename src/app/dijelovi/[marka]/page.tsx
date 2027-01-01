@@ -21,7 +21,7 @@ export async function generateMetadata(props: Props): Promise<Metadata> {
   const brand = await load(props);
   return {
     title: `Rezervni dijelovi ${brand.name}`,
-    description: `Dijelovi za ${brand.name} motore ${brand.models.slice(0, 8).map(model => model.name).join(', ')}: ${kindsOf(brand.parts, 5)}. Cijene, zalihe i kataloški brojevi.`,
+    description: `Dijelovi za ${brand.name} motore ${brand.models.slice(0, 5).map(model => model.name).join(', ')}: ${kindsOf(brand.parts, 3)}. Cijene, zalihe i kataloški brojevi.`,
     alternates: { canonical: `/dijelovi/${brand.slug}` },
   };
 }

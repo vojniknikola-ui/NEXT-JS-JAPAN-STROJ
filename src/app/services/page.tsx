@@ -57,8 +57,8 @@ export default function ServicesPage() {
           <Image src="/bager.webp" alt="" fill priority sizes="100vw" className="-z-10 object-cover object-[68%_center] opacity-70 max-sm:opacity-35" />
           <div className="absolute inset-0 -z-10 bg-gradient-to-r from-[#0d0f11] via-[#0d0f11cc] to-transparent" />
           <div className="wrap py-10 sm:py-16">
-            <p className="eyebrow mb-3">Profesionalne usluge</p>
-            <h1 className="page-title max-w-[14ch]">Stručnost i preciznost u <span className="text-brand">svakom detalju</span></h1>
+            <p className="eyebrow mb-3">Stručnost i preciznost</p>
+            <h1 className="page-title max-w-[18ch]">Remont i strojna <span className="text-brand">obrada motora</span></h1>
             <p className="mt-4 max-w-[52ch] text-sm leading-relaxed text-neutral-200 sm:text-base">
               Iskustvo od 1988. godine u popravci i održavanju građevinskih strojeva.
               Koristimo najmoderniju opremu i originalne dijelove za maksimalnu pouzdanost vaših strojeva.

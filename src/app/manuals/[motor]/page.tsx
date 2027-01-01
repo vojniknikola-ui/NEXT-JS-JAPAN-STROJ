@@ -11,7 +11,7 @@ import { engineManuals, faults, findManual, jobs } from '@/lib/manuals/engines';
 import { brandGroups } from '@/lib/parts/store';
 import { countParts } from '@/lib/parts/words';
 import { available, orderable, unitPrice } from '@/lib/pricing';
-import { absolute, breadcrumbs, business } from '@/lib/site';
+import { absolute, breadcrumbs, business, shareImage } from '@/lib/site';
 
 type Props = { params: Promise<{ motor: string }> };
 export const revalidate = 300;
@@ -33,7 +33,7 @@ export async function generateMetadata(props: Props): Promise<Metadata> {
   const title = `${brand} ${model}: priručnik, podaci i dijelovi`;
   const description = `${brand} ${model}: zapremina, količina ulja, zazor ventila, momenti pritezanja, održavanje i česti kvarovi. Uz svaki posao dijelovi s cijenom.`;
   return { title, description, alternates: { canonical: `/manuals/${slug}` },
-    openGraph: { type: 'article', siteName: 'JapanStroj', locale: 'bs_BA', title, description, url: `/manuals/${slug}` } };
+    openGraph: { type: 'article', siteName: 'JapanStroj', locale: 'bs_BA', title, description, url: `/manuals/${slug}`, images: [shareImage] } };
 }
 
 export default async function EngineManualPage(props: Props) {
@@ -47,7 +47,7 @@ export default async function EngineManualPage(props: Props) {
     <PageShell page="manuals">
       <JsonLd data={[
         { '@type': 'TechArticle', headline: `${name}: priručnik za održavanje i popravke`, inLanguage: 'bs', url: absolute(path),
-          description: manual.lead, author: { '@id': business['@id'] }, publisher: { '@id': business['@id'] } },
+          description: manual.lead, image: absolute(shareImage.url), author: { '@id': business['@id'] }, publisher: { '@id': business['@id'] } },
         business, breadcrumbs([['Priručnici', '/manuals'], [name, path]]),
       ]} />
       <nav aria-label="Putanja" className="mb-4 flex items-center gap-2 text-sm text-neutral-400">

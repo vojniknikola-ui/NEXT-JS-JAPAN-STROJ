@@ -5,7 +5,7 @@ import { db } from "@/db";
 import { parts, categories } from "@/db/schema";
 import { and, asc, desc, eq, gt, ilike, isNull, lt, or, sql, type SQL } from "drizzle-orm";
 import { createPart } from "@/lib/parts/create";
-import { requireAdminRole } from "@/lib/auth/adminSession";
+import { getAdminRoleFromRequest, requireAdminRole } from "@/lib/auth/adminSession";
 import { ensureCatalogSchema } from "@/lib/parts/ensureCatalogSchema";
 
 export const runtime = 'nodejs';
@@ -212,6 +212,8 @@ export async function GET(req: Request) {
     const categoryId = cat ? Number(cat) : NaN;
     if (Number.isFinite(categoryId)) where.push(eq(parts.categoryId, categoryId));
     if (status) where.push(eq(parts.isActive, status === 'active'));
+    // Hidden parts are for signed-in staff only.
+    if (!getAdminRoleFromRequest(req)) where.push(eq(parts.isActive, true));
 
     if (brand) {
       const brands = brand
